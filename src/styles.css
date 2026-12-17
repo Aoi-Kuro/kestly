@@ -358,8 +358,15 @@ a:hover { text-decoration: underline; }
 .block-st { font-weight: 500; opacity: .8; }
 .block-meta { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.unplaced { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 16px 24px; font-size: 12.5px; }
-.pill { padding: 3px 10px; border-radius: 999px; border: 1px solid hsl(var(--hue) 60% 55% / .4); color: hsl(var(--hue) 75% var(--ink-l)); }
+/* Sections without a time: a second small table under the grid, same columns. */
+.cal-off { margin-top: 16px; }
+.cal-off-row { display: grid; grid-template-columns: 52px repeat(var(--cols), minmax(0, 1fr)); }
+.cal-off-row:first-child .cal-off-cell { border-top: 1px solid var(--line); }
+.cal-off-label { align-self: center; padding-right: 8px; text-align: right; color: var(--faint); font-size: 11.5px; line-height: 1; }
+.cal.is-fit .cal-off-label { font-size: 10.5px; }
+.cal-off-cell { height: 46px; padding: 2px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.cal-off-cell:last-child { border-right: 1px solid var(--line); }
+.cal-off .block { position: relative; width: 100%; height: 100%; }
 
 /* course colour slots */
 .c0 { --hue: var(--h0); } .c1 { --hue: var(--h1); } .c2 { --hue: var(--h2); } .c3 { --hue: var(--h3); }
@@ -403,7 +410,7 @@ a:hover { text-decoration: underline; }
   .hide-sm, .live { display: none; }
   .cal-day-name .long { display: none; }
   .cal-day-name .short { display: inline; }
-  .cal-wrap, .unplaced { padding-left: 6px; padding-right: 6px; }
+  .cal-wrap { padding-left: 6px; padding-right: 6px; }
   .block { padding: 4px 4px; }
   .block-meta { display: none; }
   .term-select { width: 128px; }

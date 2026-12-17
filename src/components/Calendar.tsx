@@ -18,6 +18,18 @@ export interface Block {
     onClick?: () => void;
 }
 
+/** A picked section with no meeting time: drawn in rows under the grid. */
+export interface OffGridBlock {
+    key: string;
+    abbr: string;
+    st: string;
+    color: number;
+    online: boolean;
+    faculty: string;
+    active?: boolean;
+    onClick?: () => void;
+}
+
 const DAYS: [string, string, string][] = [
     ['M', 'Monday', 'Mon'], ['T', 'Tuesday', 'Tue'], ['W', 'Wednesday', 'Wed'],
     ['R', 'Thursday', 'Thu'], ['F', 'Friday', 'Fri'], ['S', 'Saturday', 'Sat'],
@@ -49,13 +61,20 @@ export const layout = (blocks: Block[]) => {
 };
 
 /** fit: shrink the hours so the whole day fits the visible height. */
-export const Calendar: React.FC<{ blocks: Block[], fit?: boolean, fitHour?: number }> = ({ blocks, fit, fitHour }) => {
+export const Calendar: React.FC<{ blocks: Block[], offGrid?: OffGridBlock[], fit?: boolean, fitHour?: number }> = ({ blocks, offGrid = [], fit, fitHour }) => {
     const showSat = blocks.some((b) => b.day === 'S');
     const days = DAYS.filter(([d]) => d !== 'S' || showSat);
 
     const first = Math.min(8 * 60, ...blocks.map((b) => Math.floor(b.start / 60) * 60));
     const last = Math.max(18 * 60, ...blocks.map((b) => Math.ceil(b.end / 60) * 60));
     const hours = Array.from({ length: (last - first) / 60 }, (_, i) => first + i * 60);
+
+    // Sections without a time: one row per kind ("Online", "No time"), one per
+    // day column, wrapping onto more rows; the label only on a kind's first row.
+    const offRows: { label: string, items: OffGridBlock[] }[] = [];
+    for (const [label, items] of [['Online', offGrid.filter((b) => b.online)], ['No time', offGrid.filter((b) => !b.online)]] as const) {
+        for (let i = 0; i < items.length; i += days.length) offRows.push({ label: i ? '' : label, items: items.slice(i, i + days.length) });
+    }
 
     const [now, setNow] = React.useState(() => new Date());
     React.useEffect(() => {
@@ -115,6 +134,29 @@ export const Calendar: React.FC<{ blocks: Block[], fit?: boolean, fitHour?: numb
                     );
                 })}
             </div>
+            {offRows.length > 0 && (
+                <div className="cal-off">
+                    {offRows.map(({ label, items }, ri) => (
+                        <div key={ri} className="cal-off-row">
+                            <div className="cal-off-label">{label}</div>
+                            {days.map(([d], i) => {
+                                const b = items[i];
+                                return (
+                                    <div key={d} className="cal-off-cell">
+                                        {b && (
+                                            <button type="button" className={`block c${b.color} ${b.active ? 'is-active' : ''}`} onClick={b.onClick}
+                                                title={`${b.abbr} ${b.st} · ${b.online ? 'Online' : 'No time set'}${b.faculty ? ` · ${b.faculty}` : ''}`}>
+                                                <span className="block-title">{b.abbr} <span className="block-st">{b.st}</span></span>
+                                                {b.faculty && <span className="block-meta">{b.faculty}</span>}
+                                            </button>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    ))}
+                </div>
+            )}
         </div>
     );
 };

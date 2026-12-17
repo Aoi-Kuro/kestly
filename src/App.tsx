@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { Calendar, layout } from './components/Calendar';
-import type { Block } from './components/Calendar';
+import type { Block, OffGridBlock } from './components/Calendar';
 import { AddRing, Cross } from './components/Icons';
 import { Seats } from './components/Seats';
 import { Select } from './components/Select';
@@ -166,7 +166,7 @@ export const App: React.FC = () => {
     }, [term, query, level]);
 
     // ---- calendar blocks, conflicts ----
-    const { blocks, conflicts, unplaced, credits, chosen } = React.useMemo(() => {
+    const { blocks, conflicts, unplaced, offGrid, credits, chosen } = React.useMemo(() => {
         const chosen: { p: PlannedCourse, c: Course, s: ReturnType<typeof withPlaces> }[] = [];
         let credits = 0;
         for (const p of planned) {
@@ -219,7 +219,12 @@ export const App: React.FC = () => {
         }
 
         const unplaced = chosen.filter(({ s }) => !s.meetings.length);
-        return { blocks, conflicts, unplaced, credits, chosen };
+        const offGrid: OffGridBlock[] = unplaced.map(({ p, c, s }) => ({
+            key: `${c.abbr}|${s.st}`, abbr: c.abbr, st: s.st, color: p.color, online: s.online, faculty: s.faculty,
+            active: c.abbr === active?.abbr,
+            onClick: () => setActiveAbbr(c.abbr),
+        }));
+        return { blocks, conflicts, unplaced, offGrid, credits, chosen };
     }, [planned, courseMap, live, preview, active?.abbr]);
 
     const refresh = async () => {
@@ -528,17 +533,8 @@ export const App: React.FC = () => {
                     {!term && !error && <div className="loading"><span className="spinner" /> Loading schedule…</div>}
 
                     <div className="cal-wrap" key={termId}>
-                        <Calendar blocks={blocks} fit={compact} fitHour={fitHour} />
+                        <Calendar blocks={blocks} offGrid={offGrid} fit={compact} fitHour={fitHour} />
                     </div>
-
-                    {unplaced.length > 0 && (
-                        <div className="unplaced">
-                            <span className="muted">Not on the grid:</span>
-                            {unplaced.map(({ c, s, p }) => (
-                                <span key={`${c.abbr}|${s.st}`} className={`pill c${p.color}`}>{c.abbr} {s.st} · {s.online ? 'Online' : 'No time set'}</span>
-                            ))}
-                        </div>
-                    )}
                 </main>
             </div>
             {mapOpen && regDates && <RegMap dates={regDates} onClose={closeMap} />}
