@@ -1,0 +1,6 @@
+project_id = "kestly"
+
+[functions.sync]
+# Called by pg_cron without a user JWT. The function itself rejects any call
+# without the shared secret header (SYNC_SECRET, kept in Vault for the cron job).
+verify_jwt = false
