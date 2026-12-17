@@ -1,0 +1,3 @@
+# Google Search Console checks this exact address: serve it with 200 instead of
+# Cloudflare Pages' redirect to the address without ".html".
+/google99a60ffe12c3bcb8.html /google99a60ffe12c3bcb8 200
