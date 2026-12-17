@@ -288,7 +288,7 @@ export const App: React.FC = () => {
     };
 
     // Compact: hours sized from the room actually free in the scrolling area
-    // (section bar, day names and the "Not on the grid" strip included).
+    // (section bar, day names and the "No time" table included).
     const mainRef = React.useRef<HTMLElement>(null);
     const [fitHour, setFitHour] = React.useState<number>();
     React.useLayoutEffect(() => {
