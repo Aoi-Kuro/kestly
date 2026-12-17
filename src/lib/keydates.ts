@@ -145,7 +145,7 @@ export const stations = (all: KeyDates, g: Group | null): Station[] => {
         ...k.rounds.map((r) => ({
             at: slot(r, g),
             round: r.n,
-            name: last === 1 ? 'Registration opens' : `Round ${r.n}${r.n === last && g !== 'gr' ? ' · all' : ''}`,
+            name: last === 1 ? 'Registration opens' : `Round ${r.n}${r.n === last && g !== 'gr' ? ' (all)' : ''}`,
         })),
         { at: k.classesStart, name: 'Classes start', dateOnly: true },
         { at: k.dropDeadline, name: 'Drop deadline' },

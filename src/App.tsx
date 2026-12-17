@@ -32,6 +32,9 @@ const LEVELS = [
 ] as const;
 type Level = typeof LEVELS[number]['value'];
 
+/** Em space: separates side-by-side pieces of text (instead of a middle dot). */
+const QUAD = '\u2003';
+
 const GITHUB_URL = 'https://github.com/Aoi-Kuro/kestly';
 
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, '');
@@ -281,8 +284,7 @@ export const App: React.FC = () => {
             const mine = chosen.filter((x) => x.c.abbr === p.abbr);
             return mine.length ? [{ abbr: p.abbr, ects: mine[0].c.ects, color: p.color, sections: mine.map((x) => x.s.st).join(', ') }] : [];
         });
-        const extra = unplaced.map(({ c, s }) => `${c.abbr} ${s.st}: ${s.online ? 'Online' : 'No time set'}`);
-        download(`kestly-${fileName}.pdf`, toPdf(`${term.name} timetable`, pdfBlocks, courses, extra, opts), 'application/pdf');
+        download(`kestly-${fileName}.pdf`, toPdf(`${term.name} timetable`, pdfBlocks, courses, opts), 'application/pdf');
     };
 
     // Compact: hours sized from the room actually free in the scrolling area
@@ -401,7 +403,7 @@ export const App: React.FC = () => {
                                             <span className="result-main">
                                                 <span className="abbr">{c.abbr}</span>
                                                 <span className="title">{c.title}</span>
-                                                <span className="meta">{c.school} · {c.ects} ECTS · {c.sections.length} section{c.sections.length === 1 ? '' : 's'}</span>
+                                                <span className="meta">{c.school}{QUAD}{c.ects} ECTS{QUAD}{c.sections.length} section{c.sections.length === 1 ? '' : 's'}</span>
                                             </span>
                                             <span className="add" aria-label={added ? 'Remove' : 'Add'}><AddRing added={added} /></span>
                                         </button>
@@ -477,7 +479,7 @@ export const App: React.FC = () => {
                     <div className={`sections-bar ${activeCourse && active ? '' : 'is-empty'}`} ref={bar}>
                         {activeCourse && active ? (
                             <div className="sections-swap" key={activeCourse.abbr}>
-                                <div className="sections-course" title={`${activeCourse.abbr} · ${activeCourse.title}`}>
+                                <div className="sections-course" title={`${activeCourse.abbr}${QUAD}${activeCourse.title}`}>
                                     <span className={`swatch c${active.color}`} />
                                     <span className="abbr">{activeCourse.abbr.split('/')[0]}</span>
                                 </div>
@@ -490,7 +492,7 @@ export const App: React.FC = () => {
                                             const clashes = others
                                                 .filter((x) => s.meetings.some((m) => x.s.meetings.some((n) => overlaps(m, n))))
                                                 .map((x) => `${x.c.abbr} ${x.s.st}`);
-                                            const when = <><b>{s.st}</b> · {sectionWhen(s)}</>;
+                                            const when = <><b>{s.st}</b>{QUAD}{sectionWhen(s)}</>;
                                             const row = (
                                                 <span className={`opt ${clashes.length ? 'has-clash' : ''}`}>
                                                     <span className="opt-text">

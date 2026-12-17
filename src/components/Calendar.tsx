@@ -69,12 +69,11 @@ export const Calendar: React.FC<{ blocks: Block[], offGrid?: OffGridBlock[], fit
     const last = Math.max(18 * 60, ...blocks.map((b) => Math.ceil(b.end / 60) * 60));
     const hours = Array.from({ length: (last - first) / 60 }, (_, i) => first + i * 60);
 
-    // Sections without a time: one row per kind ("Online", "No time"), one per
-    // day column, wrapping onto more rows; the label only on a kind's first row.
+    // Sections without a meeting time, one per day column, wrapping onto more
+    // rows; "No time" labels the first row. (Online sections that do have a time
+    // sit on the grid like any other.)
     const offRows: { label: string, items: OffGridBlock[] }[] = [];
-    for (const [label, items] of [['Online', offGrid.filter((b) => b.online)], ['No time', offGrid.filter((b) => !b.online)]] as const) {
-        for (let i = 0; i < items.length; i += days.length) offRows.push({ label: i ? '' : label, items: items.slice(i, i + days.length) });
-    }
+    for (let i = 0; i < offGrid.length; i += days.length) offRows.push({ label: i ? '' : 'No time', items: offGrid.slice(i, i + days.length) });
 
     const [now, setNow] = React.useState(() => new Date());
     React.useEffect(() => {
@@ -122,7 +121,7 @@ export const Calendar: React.FC<{ blocks: Block[], offGrid?: OffGridBlock[], fit
                                         }}
                                         onClick={b.onClick}
                                         tabIndex={b.ghost ? -1 : 0}
-                                        title={`${b.abbr} ${b.st} · ${fmtTime(b.start)}–${fmtTime(b.end)}${b.room ? ` · ${b.room}` : ''}${b.faculty ? ` · ${b.faculty}` : ''}`}
+                                        title={[`${b.abbr} ${b.st}`, `${fmtTime(b.start)}–${fmtTime(b.end)}`, b.room, b.faculty].filter(Boolean).join(', ')}
                                     >
                                         <span className="block-title">{b.abbr} <span className="block-st">{b.st}</span></span>
                                         <span className="block-meta">{fmtTime(b.start)}–{fmtTime(b.end)}</span>
@@ -145,8 +144,9 @@ export const Calendar: React.FC<{ blocks: Block[], offGrid?: OffGridBlock[], fit
                                     <div key={d} className="cal-off-cell">
                                         {b && (
                                             <button type="button" className={`block c${b.color} ${b.active ? 'is-active' : ''}`} onClick={b.onClick}
-                                                title={`${b.abbr} ${b.st} · ${b.online ? 'Online' : 'No time set'}${b.faculty ? ` · ${b.faculty}` : ''}`}>
+                                                title={[`${b.abbr} ${b.st}`, b.online ? 'Online' : 'No time set', b.faculty].filter(Boolean).join(', ')}>
                                                 <span className="block-title">{b.abbr} <span className="block-st">{b.st}</span></span>
+                                                {b.online && <span className="block-meta">Online</span>}
                                                 {b.faculty && <span className="block-meta">{b.faculty}</span>}
                                             </button>
                                         )}

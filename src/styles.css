@@ -364,7 +364,7 @@ a:hover { text-decoration: underline; }
 .cal-off-row:first-child .cal-off-cell { border-top: 1px solid var(--line); }
 .cal-off-label { align-self: center; padding-right: 8px; text-align: right; color: var(--faint); font-size: 11.5px; line-height: 1; }
 .cal.is-fit .cal-off-label { font-size: 10.5px; }
-.cal-off-cell { height: 46px; padding: 2px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.cal-off-cell { height: 56px; padding: 2px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .cal-off-cell:last-child { border-right: 1px solid var(--line); }
 .cal-off .block { position: relative; width: 100%; height: 100%; }
 

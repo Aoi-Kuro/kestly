@@ -105,7 +105,7 @@ export const RegMap: React.FC<{ dates: KeyDates, onClose: () => void }> = ({ dat
                                 </div>
                             ))}
                             {now > list[0].at && now < list[n - 1].at && (
-                                <div className="metro-now" style={{ left: `${nowX}%` }}><span>Now · {day(now)}</span></div>
+                                <div className="metro-now" style={{ left: `${nowX}%` }}><span>Now{'\u2003'}{day(now)}</span></div>
                             )}
                             {list.map((s, i) => {
                                 const past = s.at <= now;

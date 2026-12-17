@@ -19,7 +19,7 @@ describe('export', () => {
 
     it('writes a readable timetable', () => {
         const txt = toText('Spring 2027', '11-JAN-27', '23-APR-27', chosen);
-        expect(txt).toContain('1L     Mon Wed Fri 10:00–10:50  (A. Teacher · Orange Hall)');
+        expect(txt).toContain('1L     Mon Wed Fri 10:00–10:50  (A. Teacher, Orange Hall)');
         expect(txt).toContain('Thursday\n  13:00–13:50  PHYS 161 2R');
         expect(txt).not.toContain('cap:');
     });

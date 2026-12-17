@@ -37,12 +37,12 @@ export function toText(termName: string, start: string, end: string, chosen: Cho
     const courses = [...new Map(chosen.map((x) => [x.c.abbr, x.c])).values()];
     out.push('', 'COURSES');
     for (const c of courses) {
-        out.push('', `${c.abbr} · ${c.title} · ${c.ects} ECTS`);
+        out.push('', `${c.abbr}   ${c.title}   ${c.ects} ECTS`);
         for (const { s } of chosen.filter((x) => x.c.abbr === c.abbr)) {
             const when = s.meetings.length
                 ? s.meetings.map((m) => `${dayNames(m.days)} ${hhmm(m.start)}–${hhmm(m.end)}`).join(', ')
                 : s.online ? 'Online' : 'No time set';
-            const extra = [s.faculty, room(s.room)].filter(Boolean).join(' · ');
+            const extra = [s.faculty, room(s.room)].filter(Boolean).join(', ');
             out.push(`  ${s.st.padEnd(6)} ${when}${extra ? `  (${extra})` : ''}`);
         }
     }

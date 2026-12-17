@@ -19,7 +19,7 @@ export const Seats: React.FC<{ enr: number, cap: number }> = ({ enr, cap }) => {
     return (
         <span
             className={`seats seats-${tone} ${pulse ? 'is-pulse' : ''}`}
-            title={cap ? `${enr} enrolled of ${cap} · ${left} ${left === 1 ? 'seat' : 'seats'} left` : 'Capacity not published'}
+            title={cap ? `${enr} enrolled of ${cap}, ${left} ${left === 1 ? 'seat' : 'seats'} left` : 'Capacity not published'}
         >
             {enr}/{cap}
         </span>

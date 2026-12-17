@@ -3,7 +3,7 @@
 
 export interface PdfBlock { abbr: string, st: string, color: number, day: string, start: number, end: number, room: string, conflict?: boolean, lane: number, lanes: number }
 export interface PdfCourse { abbr: string, ects: number, color: number, sections: string }
-export interface PdfOptions { colored: boolean, dark: boolean, landscape: boolean }
+export interface PdfOptions { colored: boolean, dark: boolean, landscape: boolean, legend: boolean }
 
 const A4: [number, number] = [595.28, 841.89], M = 36;
 
@@ -54,7 +54,7 @@ const DAYS: [string, string][] = [['M', 'Monday'], ['T', 'Tuesday'], ['W', 'Wedn
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 const cleanRoom = (r: string) => r.replace(/\s*-\s*cap:\s*\d+/gi, '').trim();
 
-export function toPdf(title: string, blocks: PdfBlock[], courses: PdfCourse[], extra: string[], o: PdfOptions): Uint8Array {
+export function toPdf(title: string, blocks: PdfBlock[], courses: PdfCourse[], o: PdfOptions): Uint8Array {
     const [W, H] = o.landscape ? [A4[1], A4[0]] : A4;
     const bg: RGB = o.dark ? grey(0.047) : grey(1);
     const ink: RGB = o.dark ? grey(0.925) : grey(0.067);
@@ -62,16 +62,19 @@ export function toPdf(title: string, blocks: PdfBlock[], courses: PdfCourse[], e
     const rule: RGB = o.dark ? grey(0.17) : grey(0.88);
     const red: RGB = o.dark ? [0.97, 0.44, 0.44] : [0.86, 0.15, 0.15];
 
-    // Course colours: hue in colour mode. In black and white every course gets the
-    // same quiet base plus its own faint hatch (as on the Kazakh survey poster),
-    // so courses stay apart without loud greys.
+    // Course colours: hue in colour mode. In black and white the first four
+    // courses get plain shades, starting from the page colour (white, then light
+    // to mid grey; on a black page the other way round), kept light enough for
+    // the text; only courses 5-8 get a faint hatch on the page shade.
     const order = [...new Set(courses.map((c) => c.color))];
     const accent = (color: number): RGB => o.colored ? hsl(HUES[color % 8], 75, o.dark ? 60 : 50)
         : ink;
-    const fillOf = (color: number): RGB => o.colored ? mix(hsl(HUES[color % 8], 75, 60), bg, o.dark ? 0.22 : 0.18)
-        : o.dark ? grey(0.12) : grey(0.965);
-    const hatchInk: RGB = o.dark ? grey(0.36) : grey(0.74);
+    const SHADES = o.dark ? [0.11, 0.19, 0.27, 0.35] : [1, 0.9, 0.8, 0.7];
     const patternOf = (color: number) => Math.max(0, order.indexOf(color)) % 8;
+    const fillOf = (color: number): RGB => o.colored ? mix(hsl(HUES[color % 8], 75, 60), bg, o.dark ? 0.22 : 0.18)
+        : grey(SHADES[patternOf(color)] ?? SHADES[0]);
+    const outline: RGB = o.dark ? grey(0.42) : grey(0.62);
+    const hatchInk: RGB = o.dark ? grey(0.4) : grey(0.66);
 
     let s = '';
     const fill = (c: RGB) => { s += `${n(c[0])} ${n(c[1])} ${n(c[2])} rg\n`; };
@@ -94,10 +97,10 @@ export function toPdf(title: string, blocks: PdfBlock[], courses: PdfCourse[], e
         s += `BT /${bold ? 'F2' : 'F1'} ${n(size)} Tf ${n(ax)} ${n(H - y)} Td (${esc}) Tj ET\n`;
     };
 
-    // Faint hatch inside a rounded box (black and white mode only). Patterns in
-    // order: plain, /, dots, horizontal, \\, crossed, vertical, grid.
+    // Faint hatch inside a rounded box (black and white mode, courses 5-8):
+    // /, horizontal, dots, crossed.
     const hatch = (k: number, x: number, y: number, w: number, h: number, r: number) => {
-        if (o.colored || k === 0) return;
+        if (o.colored || k < 4) return;
         s += 'q\n'; rrect(x, y, w, h, r, 'W n'); stroke(hatchInk);
         const seg = (x1: number, y1: number, x2: number, y2: number) => { s += `${n(x1)} ${n(H - y1)} m ${n(x2)} ${n(H - y2)} l `; };
         s += '0.45 w 0 J\n';
@@ -106,13 +109,10 @@ export function toPdf(title: string, blocks: PdfBlock[], courses: PdfCourse[], e
         };
         const rows = (step: number) => { for (let t = y + step / 2; t < y + h; t += step) seg(x, t, x + w, t); };
         const cols = (step: number) => { for (let t = x + step / 2; t < x + w; t += step) seg(t, y, t, y + h); };
-        if (k === 1) diag(1, 6);
-        if (k === 3) rows(4.5);
-        if (k === 4) diag(-1, 6);
-        if (k === 5) { diag(1, 8); diag(-1, 8); }
-        if (k === 6) cols(4.5);
-        if (k === 7) { rows(6); cols(6); }
-        if (k === 2) {
+        if (k === 4) diag(1, 6);
+        if (k === 5) rows(4.5);
+        if (k === 7) { diag(1, 8); diag(-1, 8); }
+        if (k === 6) {
             s += '1.1 w 1 J\n';
             for (let yy = y + 2.5; yy < y + h; yy += 5) for (let xx = x + 2.5 + ((yy - y) % 10 > 4 ? 2.5 : 0); xx < x + w; xx += 5) seg(xx, yy, xx, yy);
         }
@@ -128,7 +128,7 @@ export function toPdf(title: string, blocks: PdfBlock[], courses: PdfCourse[], e
     const first = Math.min(8 * 60, ...blocks.map((b) => Math.floor(b.start / 60) * 60));
     const last = Math.max(18 * 60, ...blocks.map((b) => Math.ceil(b.end / 60) * 60));
     const hours = (last - first) / 60;
-    const legendRows = courses.length + (extra.length ? extra.length + 1 : 0);
+    const legendRows = o.legend ? courses.length : 0;
     // Portrait: course list under the grid. Landscape: in a column on the right.
     const side = o.landscape && legendRows > 0;
     const sideW = side ? 180 : 0, sideGap = side ? 24 : 0;
@@ -161,6 +161,8 @@ export function toPdf(title: string, blocks: PdfBlock[], courses: PdfCourse[], e
         const bh = (b.end - b.start) / 60 * hourH - 2;
         fill(fillOf(b.color)); rrect(bx, by, bw, bh, 4, 'f');
         hatch(patternOf(b.color), bx, by, bw, bh, 4);
+        // B&W: a thin outline, so a white block still shows on a white page.
+        if (!o.colored) { stroke(outline); s += '0.5 w\n'; rrect(bx, by, bw, bh, 4, 'S'); }
         fill(accent(b.color)); rrect(bx, by, 2.6, bh, 1.3, 'f');
         if (b.conflict) { stroke(red); s += '1 w\n'; rrect(bx, by, bw, bh, 4, 'S'); }
         const tx = bx + 6, tw = bw - 9;
@@ -186,7 +188,7 @@ export function toPdf(title: string, blocks: PdfBlock[], courses: PdfCourse[], e
         if (o.colored) { fill(accent(color)); rrect(x, y, 9, 9, 2, 'f'); return; }
         fill(fillOf(color)); rrect(x, y, 9, 9, 2, 'f');
         hatch(patternOf(color), x, y, 9, 9, 2);
-        stroke(muted); s += '0.6 w\n'; rrect(x, y, 9, 9, 2, 'S');
+        stroke(outline); s += '0.6 w\n'; rrect(x, y, 9, 9, 2, 'S');
     };
 
     // Course list beside the grid (landscape).
@@ -200,11 +202,6 @@ export function toPdf(title: string, blocks: PdfBlock[], courses: PdfCourse[], e
             text(lx0 + 15, y + 11.5, fit(c.sections, 7.5, sideW - 15), 7.5);
             y += 30;
         }
-        if (extra.length) {
-            fill(muted); text(lx0, y, 'Not on the grid:', 8, true);
-            fill(ink);
-            for (const e of extra) { y += 14; text(lx0 + 14, y, fit(e, 8, sideW - 14), 8); }
-        }
     }
 
     // Course list under the grid (portrait).
@@ -217,12 +214,6 @@ export function toPdf(title: string, blocks: PdfBlock[], courses: PdfCourse[], e
             text(M + 15 + 64, y, fit(c.sections, 8, W - M - 60 - (M + 15 + 64)), 8);
             text(W - M, y, `${c.ects} ECTS`, 8, false, 'r');
             y += 15;
-        }
-        if (extra.length) {
-            y += 4;
-            fill(muted); text(M, y, 'Not on the grid:', 8, true);
-            fill(ink);
-            for (const e of extra) { y += 15; text(M + 14, y, fit(e, 8, W - M * 2 - 14), 8); }
         }
     }
 

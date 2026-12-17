@@ -3,7 +3,7 @@ import React from 'react';
 import type { PdfOptions } from '../lib/pdf';
 
 const KEY = 'kestly.pdf';
-const DEFAULTS: PdfOptions = { colored: true, dark: false, landscape: false };
+const DEFAULTS: PdfOptions = { colored: true, dark: false, landscape: false, legend: true };
 const read = (): PdfOptions => {
     try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return DEFAULTS; }
 };
@@ -27,6 +27,7 @@ export const PdfPanel: React.FC<{ onDownload: (o: PdfOptions) => void, close: ()
             <Seg value={o.colored} labels={['Colored', 'B&W']} onChange={(v) => set({ colored: v })} />
             <Seg value={!o.dark} labels={['White', 'Black']} onChange={(v) => set({ dark: !v })} />
             <Seg value={!o.landscape} labels={['Vertical', 'Horizontal']} onChange={(v) => set({ landscape: !v })} />
+            <Seg value={o.legend} labels={['Legend', 'No legend']} onChange={(v) => set({ legend: v })} />
             <button type="button" className="btn pdf-go" onClick={() => {
                 try { localStorage.setItem(KEY, JSON.stringify(o)); } catch { /* private mode */ }
                 onDownload(o);
