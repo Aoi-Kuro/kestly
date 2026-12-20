@@ -18,6 +18,13 @@ describe('change notices', () => {
         expect(diffCourse(a, b)).toEqual([]);
     });
 
+    it('ignores how names are written', () => {
+        const a = stateOf(course({ faculty: 'Myrzabekova, Raushan' }));
+        const b = stateOf(course({ faculty: 'Raushan Myrzabekova' }));
+        expect(diffCourse(a, b)).toEqual([]);
+        expect(diffCourse(a, stateOf(course({ faculty: 'Bakyt Akbuzauova' }))).map((c) => c.kind)).toEqual(['faculty']);
+    });
+
     it('reports teacher, time, room and capacity', () => {
         const a = stateOf(course());
         const b = stateOf(course({ faculty: 'Cat Kim', room: '8.302 - cap:57', cap: 70, meetings: [{ days: 'TR', start: 600, end: 675 }] }));

@@ -27,8 +27,9 @@ export interface CourseChanges { abbr: string, changes: Change[] }
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
 /** "7.105 - cap:75" -> "7.105": the room's own size is not news. */
 export const roomName = (room: string) => clean(room.replace(/\s*-\s*cap:\s*\d+/gi, ''));
-/** Same people in another order is not a change. */
-const people = (f: string) => clean(f).split(/\s*,\s*/).filter(Boolean).sort().join(', ');
+/** Compares the words of the names only, so neither the order of people nor how
+ * a name is written ("Myrzabekova, Raushan" or "Raushan Myrzabekova") counts as a change. */
+const people = (f: string) => clean(f).toLowerCase().split(/[^\p{L}\p{N}'-]+/u).filter(Boolean).sort().join(' ');
 
 export const stateOf = (course: Course | undefined, places?: Places): CourseState => {
     if (!course) return null;
