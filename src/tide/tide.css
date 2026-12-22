@@ -313,3 +313,15 @@ html.tide-page { overflow-y: scroll; scrollbar-gutter: stable; }
 @keyframes marks-in { from { clip-path: inset(0 100% 0 0); opacity: .2; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
 .snap-mark { fill: none; stroke: var(--c); stroke-width: 1.4; stroke-linecap: round; opacity: .9; transition: opacity .2s; }
 .snap-mark.is-faded { opacity: .15; }
+
+/* GitHub link at the foot of the settings. */
+.set-link {
+  display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 11px 2px 2px; border-top: 1px solid var(--line);
+  color: var(--muted); font-size: 13px; text-decoration: none; transition: color .2s;
+  animation: set-rise .4s var(--ease) both; animation-delay: calc(60ms + var(--i) * 55ms);
+}
+.set-link:hover { color: var(--text); text-decoration: none; }
+.set-gh { width: 16px; height: 16px; fill: currentColor; flex-shrink: 0; transition: transform .35s var(--ease); }
+.set-link:hover .set-gh { transform: rotate(-8deg) scale(1.08); }
+.set-arrow { width: 14px; height: 14px; margin-left: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .3s var(--ease); }
+.set-link:hover .set-arrow { transform: translate(2px, -2px); }
