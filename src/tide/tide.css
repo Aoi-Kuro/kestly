@@ -325,3 +325,17 @@ html.tide-page { overflow-y: scroll; scrollbar-gutter: stable; }
 .set-link:hover .set-gh { transform: rotate(-8deg) scale(1.08); }
 .set-arrow { width: 14px; height: 14px; margin-left: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .3s var(--ease); }
 .set-link:hover .set-arrow { transform: translate(2px, -2px); }
+
+/* "P": the course's requisites and registration priority, a third view of the sheet. */
+.chip.chip-p { width: 30px; padding: 0; font-weight: 700; }
+.sheet-reqs { max-width: 640px; margin-top: 4px; }
+
+/* Time and instructor: only where the table has room. Long text rolls (see Roll). */
+.now-table-wrap { container-type: inline-size; }
+.now-table .col-wide { text-align: left; color: var(--muted); }
+.now-table td.col-text { max-width: 0; width: 22%; }
+.roll { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.roll.is-rolling { text-overflow: clip; mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 18px), transparent); }
+.roll-track { display: inline-block; will-change: transform; }
+@container (max-width: 700px) { .now-table .col-wide { display: none; } }
+.now-table .col-wide { animation: set-fade .35s ease both; }

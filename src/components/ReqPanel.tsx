@@ -123,27 +123,34 @@ interface Props {
     onClose: () => void;
 }
 
-/** Prerequisites, corequisites, antirequisites and registration priorities of one course. Read only. */
-export const ReqPanel: React.FC<Props> = ({ abbr, color, termName, reqs, onClose }) => {
-    const closeRef = React.useRef<HTMLButtonElement>(null);
+interface BodyProps {
+    abbr: string;
+    termName?: string;
+    reqs: { file?: ReqFile, missing: boolean };
+}
+
+/** The rules themselves: used by the panel here and by the course sheet in Monitor. */
+export const ReqBody: React.FC<BodyProps> = ({ abbr, termName, reqs }) => {
     const rows = requisitesOf(reqs.file?.courses, abbr);
     const loading = !reqs.file && !reqs.missing;
 
-    let body: React.ReactNode;
-    if (loading) body = <p className="req-note"><span className="spinner" /> Loading requirements…</p>;
-    else if (!reqs.file) body = <p className="req-note">Requirements for {termName ?? 'this term'} aren’t available.</p>;
-    else if (!rows?.length) body = <p className="req-note">{abbr} isn’t in the registrar’s requirements list for {termName ?? 'this term'}.</p>;
-    else {
-        body = rows.map((r, n) => (
-            <div className="req-block" key={n}>
-                {rows.length > 1 && <p className="req-variant">Listing {n + 1} of {rows.length}</p>}
-                <Rule label="Prerequisites" text={r.pre} i={n * 4} />
-                <Rule label="Corequisites" text={r.co} i={n * 4 + 1} />
-                <Rule label="Antirequisites" text={r.anti} i={n * 4 + 2} />
-                <Priorities prio={r.prio} i={n * 4 + 3} />
-            </div>
-        ));
-    }
+    if (loading) return <p className="req-note"><span className="spinner" /> Loading requirements…</p>;
+    if (!reqs.file) return <p className="req-note">Requirements for {termName ?? 'this term'} aren’t available.</p>;
+    if (!rows?.length) return <p className="req-note">{abbr} isn’t in the registrar’s requirements list for {termName ?? 'this term'}.</p>;
+    return <>{rows.map((r, n) => (
+        <div className="req-block" key={n}>
+            {rows.length > 1 && <p className="req-variant">Listing {n + 1} of {rows.length}</p>}
+            <Rule label="Prerequisites" text={r.pre} i={n * 4} />
+            <Rule label="Corequisites" text={r.co} i={n * 4 + 1} />
+            <Rule label="Antirequisites" text={r.anti} i={n * 4 + 2} />
+            <Priorities prio={r.prio} i={n * 4 + 3} />
+        </div>
+    ))}</>;
+};
+
+/** Prerequisites, corequisites, antirequisites and registration priorities of one course. Read only. */
+export const ReqPanel: React.FC<Props> = ({ abbr, color, termName, reqs, onClose }) => {
+    const closeRef = React.useRef<HTMLButtonElement>(null);
 
     return (
         <Modal className="req" labelledBy="req-title" sheet focus={closeRef} onClose={onClose}>{(close) => (<>
@@ -156,7 +163,7 @@ export const ReqPanel: React.FC<Props> = ({ abbr, color, termName, reqs, onClose
                 </div>
                 <button ref={closeRef} type="button" className="btn modal-close" onClick={close} aria-label="Close"><Cross size={12} /></button>
             </div>
-            <div className="req-body">{body}</div>
+            <div className="req-body"><ReqBody abbr={abbr} termName={termName} reqs={reqs} /></div>
         </>)}</Modal>
     );
 };

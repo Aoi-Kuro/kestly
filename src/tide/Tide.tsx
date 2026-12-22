@@ -8,8 +8,9 @@ import { Cross } from '../components/Icons';
 import { Logo } from '../components/Logo';
 import { ThemeButton } from '../components/ThemeButton';
 import { Modal } from '../components/Modal';
-import { loadTerm } from '../lib/data';
-import type { Course, Term } from '../lib/data';
+import { loadTerm, useReqs } from '../lib/data';
+import type { Course, ReqFile, Section, Term } from '../lib/data';
+import { sectionWhen } from '../lib/plan';
 import { dayKey } from '../lib/keydates';
 import { useTheme } from '../lib/theme';
 import { lineStyle, SectionChart, Spark, Swatch } from './Chart';
@@ -24,6 +25,8 @@ import type { TimeScale } from './scale';
 import { capChanges, courseAt, stateAt, totalOf, typeName } from './series';
 import type { CourseSeries, SectionSeries } from './series';
 import { lastView, motionOK, rememberView, useTideSettings } from './settings';
+import type { SheetView } from './settings';
+import { ReqBody } from '../components/ReqPanel';
 import type { LineMode, Metric, TideSettings } from './settings';
 import { SettingsMenu } from './SettingsMenu';
 
@@ -179,6 +182,7 @@ const autoPeriod = (tl: Timeline, t: number) => {
 export const Tide: React.FC = () => {
     const { theme, toggle } = useTheme();
     const { settings, set, reduceMotion, setReduceMotion } = useTideSettings();
+    const reqs = useReqs(TERM);
     const plan = usePlanCourses();
     const [term, setTerm] = React.useState<Term | null>(null);
     const [error, setError] = React.useState<string | null>(null);
@@ -380,7 +384,7 @@ export const Tide: React.FC = () => {
                 )}
             </main>
 
-            {current && src && <CourseSheet row={current} tl={src.tl} now={src.now} anchors={anchors} settings={settings} onClose={() => setOpen(null)} />}
+            {current && src && <CourseSheet row={current} course={term?.courses.find((c) => c.abbr === current.s.abbr)} reqs={reqs} tl={src.tl} now={src.now} anchors={anchors} settings={settings} onClose={() => setOpen(null)} />}
         </div>
     );
 };
@@ -391,15 +395,15 @@ type Range = 'all' | 'main' | number;
 const TOTAL_STYLE = { color: 'var(--text)', dash: '', thick: true };
 
 
-interface SheetProps { row: Row, tl: Timeline, now: number, anchors: Anchors, settings: TideSettings, onClose: () => void }
-const CourseSheet: React.FC<SheetProps> = ({ row, tl, now, anchors, settings, onClose }) => {
+interface SheetProps { row: Row, course?: Course, reqs: { file?: ReqFile, missing: boolean }, tl: Timeline, now: number, anchors: Anchors, settings: TideSettings, onClose: () => void }
+const CourseSheet: React.FC<SheetProps> = ({ row, course, reqs, tl, now, anchors, settings, onClose }) => {
     const closeRef = React.useRef<HTMLButtonElement>(null);
     const s = row.s;
     const types = [...new Set(s.sections.map((x) => x.type))];
     const [type, setType] = React.useState<string>(types.includes('L') ? 'L' : types[0]);
     const [range, setRange] = React.useState<Range>('all');
-    const [view, setViewState] = React.useState<'chart' | 'table'>(() => (settings.view === 'last' ? lastView() : settings.view));
-    const setView = (v: 'chart' | 'table') => { setViewState(v); rememberView(v); };
+    const [view, setViewState] = React.useState<SheetView>(() => (settings.view === 'last' ? lastView() : settings.view));
+    const setView = (v: SheetView) => { setViewState(v); rememberView(v); };
     const [focus, setFocus] = React.useState<string | null>(null);
     const [hoverKey, setHoverKey] = React.useState<string | null>(null);
 
@@ -437,7 +441,7 @@ const CourseSheet: React.FC<SheetProps> = ({ row, tl, now, anchors, settings, on
                             onClick={() => setRange(r)}>{typeof r === 'number' ? `P${r}` : r.toUpperCase()}</button>
                     ))}
                 </div>}
-                {types.length > 1 && (
+                {types.length > 1 && view !== 'reqs' && (
                     <div className="chips" role="radiogroup" aria-label="Section type">
                         {types.map((t) => (
                             <button key={t} type="button" role="radio" aria-checked={type === t} className={`chip ${type === t ? 'is-on' : ''}`}
@@ -446,15 +450,18 @@ const CourseSheet: React.FC<SheetProps> = ({ row, tl, now, anchors, settings, on
                     </div>
                 )}
                 <div className="chips view-switch" role="radiogroup" aria-label="View">
-                    {([['chart', 'Chart'], ['table', 'Table']] as const).map(([v, l]) => (
-                        <button key={v} type="button" role="radio" aria-checked={view === v} className={`chip ${view === v ? 'is-on' : ''}`}
+                    {([['chart', 'Chart'], ['table', 'Table'], ['reqs', 'P']] as const).map(([v, l]) => (
+                        <button key={v} type="button" role="radio" aria-checked={view === v} className={`chip ${view === v ? 'is-on' : ''} ${v === 'reqs' ? 'chip-p' : ''}`}
+                            title={v === 'reqs' ? 'Prerequisites and registration priority' : undefined}
+                            aria-label={v === 'reqs' ? 'Prerequisites and registration priority' : undefined}
                             onClick={() => setView(v)}>{l}</button>
                     ))}
                 </div>
             </div>
 
             <div key={view} className="view-swap">
-            {view === 'table' ? <NowTable rows={drawn.map((d) => d.s)} total={total} tl={tl} /> : (<>
+            {view === 'reqs' ? <div className="req-body sheet-reqs"><ReqBody abbr={s.abbr} termName="Spring 2027" reqs={reqs} /></div>
+            : view === 'table' ? <NowTable rows={drawn.map((d) => d.s)} total={total} tl={tl} course={course} /> : (<>
             <SectionChart lines={drawn} base={base} viewKey={`${range}|${type}`} opens={tl.opens} now={now} focus={hoverKey ?? focus}
                 line={settings.line} points={settings.points} metric={settings.metric} anchors={anchors} />
 
@@ -481,21 +488,78 @@ const CourseSheet: React.FC<SheetProps> = ({ row, tl, now, anchors, settings, on
     );
 };
 
+/**
+ * Text wider than its cell rolls like a ticker: it waits at the start, slides
+ * one copy away while the next copy follows, and so lands at the start again.
+ * Fits, or less motion wanted: it stays still and the rest is in its title.
+ */
+const Roll: React.FC<{ text: string }> = ({ text }) => {
+    const box = React.useRef<HTMLSpanElement>(null);
+    const first = React.useRef<HTMLSpanElement>(null);
+    const track = React.useRef<HTMLSpanElement>(null);
+    const [shift, setShift] = React.useState(0);
+    React.useLayoutEffect(() => {
+        const el = box.current, one = first.current;
+        if (!el || !one) return;
+        const measure = () => {
+            const over = one.offsetWidth > el.clientWidth + 1;
+            // One copy plus the gap after it: sliding by this lands the second copy where the first began.
+            setShift(over && motionOK() ? one.offsetWidth + ROLL_GAP : 0);
+        };
+        measure();
+        const ro = new ResizeObserver(measure);
+        ro.observe(el);
+        return () => ro.disconnect();
+    }, [text]);
+    React.useEffect(() => {
+        const t = track.current;
+        if (!t || !shift) return;
+        const pause = 1800, move = (shift / 34) * 1000;
+        const total = pause + move;
+        const a = t.animate(
+            [{ transform: 'translateX(0)' }, { transform: 'translateX(0)', offset: pause / total, easing: 'linear' }, { transform: `translateX(${-shift}px)` }],
+            { duration: total, iterations: Infinity },
+        );
+        return () => a.cancel();
+    }, [shift]);
+    return (
+        <span ref={box} className={`roll ${shift ? 'is-rolling' : ''}`} title={text}>
+            <span ref={track} className="roll-track">
+                <span ref={first}>{text}</span>
+                {shift > 0 && <span aria-hidden style={{ paddingLeft: ROLL_GAP }}>{text}</span>}
+            </span>
+        </span>
+    );
+};
+const ROLL_GAP = 36;
+
+/** When and who: shown only where the table has room. */
+const whenOf = (sec?: Section) => (sec ? sectionWhen(sec) : '');
+const whoOf = (sec?: Section) => (sec ? sec.faculty || 'TBA' : '');
+
 /** The numbers right now, one row per section of the type ("All" first). */
-const NowTable: React.FC<{ rows: SectionSeries[], total: SectionSeries | null, tl: Timeline }> = ({ rows, total, tl }) => (
+const NowTable: React.FC<{ rows: SectionSeries[], total: SectionSeries | null, tl: Timeline, course?: Course }> = ({ rows, total, tl, course }) => {
+    const byName = new Map(course?.sections.map((x) => [x.st, x]));
+    return (
     <div className="now-table-wrap">
         <table className="now-table">
             <thead>
-                <tr><th>Section</th><th>Enrolled</th><th>Capacity</th><th>Free</th><th>Full</th></tr>
+                <tr><th>Section</th><th className="col-wide">Time</th><th className="col-wide">Instructor</th><th>Enrolled</th><th>Capacity</th><th>Free</th><th>Full</th></tr>
             </thead>
             <tbody>
                 {rows.map((sec) => {
                     const v = stateAt(sec, tl.end);
-                    if (!v) return <tr key={sec.key} className="is-removed"><th>{sec.st}</th><td colSpan={4}>removed</td></tr>;
+                    const info = sec === total ? undefined : byName.get(sec.st);
+                    const wide = (<>
+                        <td className="col-wide col-text">{info && <Roll text={whenOf(info)} />}</td>
+                        <td className="col-wide col-text">{info && <Roll text={whoOf(info)} />}</td>
+                    </>);
+                    if (!v) return <tr key={sec.key} className="is-removed"><th>{sec.st}</th>{wide}<td colSpan={4}>removed</td></tr>;
                     const fill = v.cap ? v.enr / v.cap : 0;
                     return (
                         <tr key={sec.key} className={`fill-${fullness(fill)} ${sec === total ? 'is-total' : ''}`}>
                             <th>{sec.st}{sec.addedAt && <span className="tag">new</span>}</th>
+                            {wide}
                             <td>{v.enr}</td>
                             <td>{v.cap}{v.cap !== sec.cap0 && <span className="muted"> (was {sec.cap0})</span>}</td>
                             <td>{Math.max(0, v.cap - v.enr)}</td>
@@ -506,4 +570,5 @@ const NowTable: React.FC<{ rows: SectionSeries[], total: SectionSeries | null, t
             </tbody>
         </table>
     </div>
-);
+    );
+};

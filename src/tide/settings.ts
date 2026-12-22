@@ -43,8 +43,12 @@ const read = (): TideSettings => {
 };
 /** Chart or table, as the last course was left (for "Last used"). */
 const LAST_VIEW_KEY = 'kestly.tide.view';
-export const lastView = (): 'chart' | 'table' => { try { return localStorage.getItem(LAST_VIEW_KEY) === 'table' ? 'table' : 'chart'; } catch { return 'chart'; } };
-export const rememberView = (v: 'chart' | 'table') => { try { localStorage.setItem(LAST_VIEW_KEY, v); } catch { /* private mode */ } };
+/** What a course sheet shows: the chart, the table, or its requisites and priorities ("P"). */
+export type SheetView = 'chart' | 'table' | 'reqs';
+export const lastView = (): SheetView => {
+    try { const v = localStorage.getItem(LAST_VIEW_KEY); return v === 'table' || v === 'reqs' ? v : 'chart'; } catch { return 'chart'; }
+};
+export const rememberView = (v: SheetView) => { try { localStorage.setItem(LAST_VIEW_KEY, v); } catch { /* private mode */ } };
 
 const readMotion = () => { try { return localStorage.getItem(MOTION_KEY) === 'reduce'; } catch { return false; } };
 
