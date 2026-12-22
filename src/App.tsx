@@ -8,7 +8,7 @@ import { Select } from './components/Select';
 import { loadTerm, loadTerms, usePlaces, useReqs } from './lib/data';
 import type { Course, LoadedTerm, TermInfo } from './lib/data';
 import {
-    nextColor, overlaps, sectionWhen, typeName, typesOf, usePlan, withPlaces,
+    nextColor, overlaps, showWhen, typeName, typesOf, usePlan, withPlaces,
 } from './lib/plan';
 import type { PlannedCourse } from './lib/plan';
 import { useTheme } from './lib/theme';
@@ -25,6 +25,9 @@ import { keyDatesFor } from './lib/keydates';
 import { useChanges } from './lib/changes';
 import { ChangesNotice } from './components/ChangesNotice';
 import { ReqPanel } from './components/ReqPanel';
+import { PageNav } from './components/PageNav';
+import { CraftSettingsMenu } from './components/CraftSettingsMenu';
+import { useCraftSettings } from './lib/craftSettings';
 
 const LEVELS = [
     { value: 'all', label: 'All levels' },
@@ -60,11 +63,10 @@ export const App: React.FC = () => {
     const [reqAbbr, setReqAbbr] = React.useState<string | null>(null);
     const closeReq = React.useCallback(() => setReqAbbr(null), []);
     const { theme, toggle: toggleTheme } = useTheme();
-    const [compact, setCompact] = React.useState(() => { try { return localStorage.getItem('kestly.compact') === '1'; } catch { return false; } });
-    const toggleCompact = () => setCompact((v) => {
-        try { localStorage.setItem('kestly.compact', v ? '0' : '1'); } catch { /* private mode */ }
-        return !v;
-    });
+    const { settings, set: setSetting, reset: resetSettings, reduceMotion, setReduceMotion } = useCraftSettings();
+    const compact = settings.fit;
+    // Previews off: a preview already showing goes too.
+    React.useEffect(() => { if (!settings.preview) setPreview(null); }, [settings.preview]);
 
     // The section bar can wrap to two lines; the calendar's day row pins below it.
     const bar = React.useRef<HTMLDivElement>(null);
@@ -81,7 +83,7 @@ export const App: React.FC = () => {
     // Every visit opens on the newest term; another one can be picked for this visit only.
     const [pickedTerm, setPickedTerm] = React.useState<string>();
     const termId = pickedTerm && terms.some((t) => t.id === pickedTerm) ? pickedTerm : terms[0]?.id;
-    const places = usePlaces(termId);
+    const places = usePlaces(termId, settings.auto);
     const reqs = useReqs(termId);
     // Older snapshots have no "active" flag: treat the newest term as live.
     const isPast = terms.length > 0 && termId !== terms[0].id && terms.find((t) => t.id === termId)?.active !== true;
@@ -335,30 +337,41 @@ export const App: React.FC = () => {
             <header className="top">
                 <a className="brand" href="/" aria-label="Kestly home">
                     <Logo />
-                    <span>Kestly</span>
+                    <span className="brand-name">Kestly</span>
                 </a>
+                <PageNav current="craft" />
+                <div className="spacer" />
+                {/* Auto-update on: the status dot folds away with the Update button. */}
+                <div className={`update-wrap ${settings.auto ? 'is-hidden' : ''}`} aria-hidden={settings.auto}>
+                    <div className="update-fold"><LiveDot file={places.file} live={places.live} past={isPast} /></div>
+                </div>
+                {/* Auto-update on: the button folds away (seat numbers come by themselves). */}
+                <div className={`update-wrap ${settings.auto ? 'is-hidden' : ''}`} aria-hidden={settings.auto}>
+                    <div className="update-fold">
+                        <button type="button" className="btn" onClick={refresh} disabled={refreshing || !termId || isPast} tabIndex={settings.auto ? -1 : undefined}
+                            aria-label="Update seat numbers" title="Show the newest seat numbers Kestly has. Kestly reads the registrar by itself: every minute while seats change, every few minutes when they don't. This button doesn't make it read again.">
+                            <svg className={`icon ${refreshing ? 'spin' : ''}`} viewBox="0 0 24 24" aria-hidden><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5M20 3.5v5h-5" /></svg>
+                            <span className="hide-sm">Update</span>
+                        </button>
+                    </div>
+                </div>
                 {termOptions.length > 0 && termId && (
                     <Select
                         className="term-select"
+                        align="right"
                         value={termId}
                         options={termOptions}
                         onChange={setPickedTerm}
                         ariaLabel="Semester"
                     />
                 )}
-                <div className="spacer" />
-                <LiveDot file={places.file} live={places.live} past={isPast} />
-                <button type="button" className="btn" onClick={refresh} disabled={refreshing || !termId || isPast}
-                    aria-label="Update seat numbers" title="Show the newest seat numbers Kestly has. Kestly reads the registrar by itself: every minute while seats change, every few minutes when they don't. This button doesn't make it read again.">
-                    <svg className={`icon ${refreshing ? 'spin' : ''}`} viewBox="0 0 24 24" aria-hidden><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5M20 3.5v5h-5" /></svg>
-                    <span className="hide-sm">Update</span>
-                </button>
                 {regDates && (
-                    <button type="button" className="btn" onClick={() => setMapOpen(true)} aria-label="Registration map" title="Registration key dates: what happened, what's next, and when your year registers">
+                    <button type="button" className="btn" onClick={() => setMapOpen(true)} aria-label="Timeline" title="Registration timeline: what happened, what's next, and when your year registers">
                         <svg className="icon" viewBox="0 0 24 24" aria-hidden><path d="M3 12h4.5M10.5 12h3M16.5 12h4.5" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><path d="M9 12V6.5h6M15 12v5.5H9" /></svg>
-                        <span className="hide-sm">Registration map</span>
+                        <span className="hide-sm">Timeline</span>
                     </button>
                 )}
+                <CraftSettingsMenu settings={settings} set={setSetting} reset={resetSettings} reduceMotion={reduceMotion} setReduceMotion={setReduceMotion} />
                 <ThemeButton theme={theme} onToggle={toggleTheme} />
             </header>
 
@@ -474,13 +487,6 @@ export const App: React.FC = () => {
                             <svg className="icon" viewBox="0 0 24 24" aria-hidden><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
                             {confirmClear ? 'Confirm' : 'Clear'}
                         </button>
-                        <button type="button" aria-pressed={compact} onClick={toggleCompact}
-                            className={`btn fit-btn ${compact ? 'is-on' : ''}`}
-                            title={compact ? 'Show the full-size schedule' : 'Fit the whole day on screen'} aria-label="Fit schedule to screen">
-                            {compact
-                                ? <svg className="icon" viewBox="0 0 24 24" aria-hidden><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /></svg>
-                                : <svg className="icon" viewBox="0 0 24 24" aria-hidden><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>}
-                        </button>
                         </div>
                     </div>
                 </aside>
@@ -497,14 +503,18 @@ export const App: React.FC = () => {
                                     {typesOf(activeCourse).map((type, ti, all) => {
                                         // Everything else already picked: other courses, and this course's other types.
                                         const others = chosen.filter((x) => !(x.c.abbr === activeCourse.abbr && x.s.type === type));
-                                        const options = activeCourse.sections.filter((s) => s.type === type).map((raw) => {
+                                        const options = activeCourse.sections.filter((s) => s.type === type).flatMap((raw) => {
                                             const s = withPlaces(activeCourse.abbr, raw, live);
+                                            // Full sections: as any other, faded, or left out (the one you picked always stays).
+                                            const full = s.cap > 0 && s.enr >= s.cap;
+                                            if (full && settings.full === 'hide' && active.picks[type] !== s.st) return [];
+                                            const dim = full && settings.full === 'dim' ? 'is-full' : '';
                                             const clashes = others
                                                 .filter((x) => s.meetings.some((m) => x.s.meetings.some((n) => overlaps(m, n))))
                                                 .map((x) => `${x.c.abbr} ${x.s.st}`);
-                                            const when = <><b>{s.st}</b>{QUAD}{sectionWhen(s)}</>;
+                                            const when = <><b>{s.st}</b>{QUAD}{showWhen(s)}</>;
                                             const row = (
-                                                <span className={`opt ${clashes.length ? 'has-clash' : ''}`}>
+                                                <span className={`opt ${clashes.length ? 'has-clash' : ''} ${dim}`}>
                                                     <span className="opt-text">
                                                         <span className="opt-line">{when}</span>
                                                         <span className="opt-sub">{s.faculty || 'Instructor TBA'}</span>
@@ -514,13 +524,13 @@ export const App: React.FC = () => {
                                                 </span>
                                             );
                                             const short = (
-                                                <span className={`opt opt-short ${clashes.length ? 'has-clash' : ''}`}>
+                                                <span className={`opt opt-short ${clashes.length ? 'has-clash' : ''} ${dim}`}>
                                                     <span className="opt-line">{when}</span>
                                                     {clashes.length > 0 && <span className="clash-dot" title={`Clashes with ${clashes.join(', ')}`} />}
                                                     <Seats enr={s.enr} cap={s.cap} />
                                                 </span>
                                             );
-                                            return { value: s.st, label: row, short };
+                                            return [{ value: s.st, label: row, short }];
                                         });
                                         const value = active.picks[type] && options.some((o) => o.value === active.picks[type]) ? active.picks[type] : '';
                                         return (
@@ -532,7 +542,7 @@ export const App: React.FC = () => {
                                                 value={value}
                                                 options={[{ value: '', label: <span className="opt opt-none">Not selected</span>, short: <span className="opt-short opt-none">Not selected</span> }, ...options]}
                                                 onChange={(st) => pick(activeCourse.abbr, type, st)}
-                                                onPreview={(st) => setPreview(st ? { abbr: activeCourse.abbr, type, st } : null)}
+                                                onPreview={(st) => setPreview(st && settings.preview ? { abbr: activeCourse.abbr, type, st } : null)}
                                             />
                                         );
                                     })}
@@ -545,7 +555,7 @@ export const App: React.FC = () => {
                     {!term && !error && <div className="loading"><span className="spinner" /> Loading schedule…</div>}
 
                     <div className="cal-wrap" key={termId}>
-                        <Calendar blocks={blocks} offGrid={offGrid} fit={compact} fitHour={fitHour} />
+                        <Calendar blocks={blocks} offGrid={offGrid} fit={compact} fitHour={fitHour} sat={settings.sat} />
                     </div>
                 </main>
             </div>
@@ -559,7 +569,7 @@ export const App: React.FC = () => {
                     onClose={closeReq}
                 />
             )}
-            {changes.report && !mapOpen && !reqAbbr && <ChangesNotice report={changes.report} planned={planned} onClose={changes.dismiss} />}
+            {changes.report && settings.notices && !mapOpen && !reqAbbr && <ChangesNotice report={changes.report} planned={planned} onClose={changes.dismiss} />}
         </div>
     );
 };

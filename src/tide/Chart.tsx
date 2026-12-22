@@ -146,6 +146,8 @@ interface ChartProps {
     focus: string | null;
     line: LineMode;
     points: boolean;
+    /** Show the numbers box at the pointer (the line and dots stay). */
+    tips: boolean;
     metric: Metric;
     anchors: Anchors;
 }
@@ -156,7 +158,7 @@ const METRIC_LABEL: Record<Metric, string> = {
     avail: 'Seats free in each section over time, as a share of its first capacity',
 };
 
-export const SectionChart: React.FC<ChartProps> = ({ lines, base, viewKey, opens, now, focus, line, points, metric, anchors }) => {
+export const SectionChart: React.FC<ChartProps> = ({ lines, base, viewKey, opens, now, focus, line, points, tips, metric, anchors }) => {
     const box = React.useRef<HTMLDivElement>(null);
     const [width, setWidth] = React.useState(720);
     const [hover, setHover] = React.useState<number | null>(null);
@@ -391,7 +393,7 @@ export const SectionChart: React.FC<ChartProps> = ({ lines, base, viewKey, opens
                     </g>
                 )}
             </svg>
-            {hoverT !== null && hover !== null && (
+            {tips && hoverT !== null && hover !== null && (
                 <div className="tip" style={{ left: hover + 14 + 200 > width ? hover - 214 : hover + 14, top: M.t }}>
                     <div className="tip-time">{day(hoverT)}, {fine ? clockSec(hoverT) : clock(hoverT)}</div>
                     {hoverRows.slice(0, 12).map((r) => (

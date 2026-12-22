@@ -1,6 +1,8 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 
+import { useScrollLock } from '../lib/scrollLock';
+
 interface Props {
     /** Called once the closing animation has finished. */
     onClose: () => void;
@@ -24,6 +26,7 @@ interface Props {
  */
 export const Modal: React.FC<Props> = ({ onClose, className, role = 'dialog', label, labelledBy, sheet, focus, children }) => {
     const [closing, setClosing] = React.useState(false);
+    useScrollLock();
     const close = React.useCallback(() => setClosing(true), []);
     const done = React.useRef(false);
     const finish = React.useCallback(() => {

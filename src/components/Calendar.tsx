@@ -1,6 +1,7 @@
 import React from 'react';
 
-import { fmtTime } from '../lib/plan';
+import { showHour, showRange } from '../lib/plan';
+import type { Saturday } from '../lib/craftSettings';
 
 export interface Block {
     key: string;
@@ -26,6 +27,8 @@ export interface OffGridBlock {
     color: number;
     online: boolean;
     faculty: string;
+    /** Shown instead of "Online": a Saturday class's time while that column is hidden. */
+    when?: string;
     active?: boolean;
     onClick?: () => void;
 }
@@ -61,9 +64,15 @@ export const layout = (blocks: Block[]) => {
 };
 
 /** fit: shrink the hours so the whole day fits the visible height. */
-export const Calendar: React.FC<{ blocks: Block[], offGrid?: OffGridBlock[], fit?: boolean, fitHour?: number }> = ({ blocks, offGrid = [], fit, fitHour }) => {
-    const showSat = blocks.some((b) => b.day === 'S');
+export const Calendar: React.FC<{ blocks: Block[], offGrid?: OffGridBlock[], fit?: boolean, fitHour?: number, sat?: Saturday }> = ({ blocks: all, offGrid = [], fit, fitHour, sat = 'auto' }) => {
+    const showSat = sat === 'always' || (sat === 'auto' && all.some((b) => b.day === 'S'));
     const days = DAYS.filter(([d]) => d !== 'S' || showSat);
+    const blocks = showSat ? all : all.filter((b) => b.day !== 'S');
+    // Saturday hidden but a class meets then: it goes under the grid, with its time.
+    const satOff: OffGridBlock[] = showSat ? [] : all.filter((b) => b.day === 'S' && !b.ghost).map((b) => ({
+        key: `sat|${b.key}`, abbr: b.abbr, st: b.st, color: b.color, online: false, faculty: b.faculty,
+        when: showRange(b.start, b.end), active: b.active, onClick: b.onClick,
+    }));
 
     const first = Math.min(8 * 60, ...blocks.map((b) => Math.floor(b.start / 60) * 60));
     const last = Math.max(18 * 60, ...blocks.map((b) => Math.ceil(b.end / 60) * 60));
@@ -74,6 +83,7 @@ export const Calendar: React.FC<{ blocks: Block[], offGrid?: OffGridBlock[], fit
     // sit on the grid like any other.)
     const offRows: { label: string, items: OffGridBlock[] }[] = [];
     for (let i = 0; i < offGrid.length; i += days.length) offRows.push({ label: i ? '' : 'No time', items: offGrid.slice(i, i + days.length) });
+    for (let i = 0; i < satOff.length; i += days.length) offRows.push({ label: i ? '' : 'Saturday', items: satOff.slice(i, i + days.length) });
 
     const [now, setNow] = React.useState(() => new Date());
     React.useEffect(() => {
@@ -95,7 +105,7 @@ export const Calendar: React.FC<{ blocks: Block[], offGrid?: OffGridBlock[], fit
             </div>
             <div className="cal-body">
                 <div className="cal-hours">
-                    {hours.map((h) => <div key={h} className="cal-hour">{fmtTime(h)}</div>)}
+                    {hours.map((h) => <div key={h} className="cal-hour">{showHour(h)}</div>)}
                 </div>
                 {days.map(([d]) => {
                     const dayBlocks = blocks.filter((b) => b.day === d);
@@ -121,10 +131,10 @@ export const Calendar: React.FC<{ blocks: Block[], offGrid?: OffGridBlock[], fit
                                         }}
                                         onClick={b.onClick}
                                         tabIndex={b.ghost ? -1 : 0}
-                                        title={[`${b.abbr} ${b.st}`, `${fmtTime(b.start)}–${fmtTime(b.end)}`, b.room, b.faculty].filter(Boolean).join(', ')}
+                                        title={[`${b.abbr} ${b.st}`, showRange(b.start, b.end), b.room, b.faculty].filter(Boolean).join(', ')}
                                     >
                                         <span className="block-title">{b.abbr} <span className="block-st">{b.st}</span></span>
-                                        <span className="block-meta">{fmtTime(b.start)}–{fmtTime(b.end)}</span>
+                                        <span className="block-meta">{showRange(b.start, b.end)}</span>
                                         {b.room && <span className="block-meta">{b.room.replace(/\s*-\s*cap:\d+/g, '')}</span>}
                                     </button>
                                 );
@@ -144,9 +154,9 @@ export const Calendar: React.FC<{ blocks: Block[], offGrid?: OffGridBlock[], fit
                                     <div key={d} className="cal-off-cell">
                                         {b && (
                                             <button type="button" className={`block c${b.color} ${b.active ? 'is-active' : ''}`} onClick={b.onClick}
-                                                title={[`${b.abbr} ${b.st}`, b.online ? 'Online' : 'No time set', b.faculty].filter(Boolean).join(', ')}>
+                                                title={[`${b.abbr} ${b.st}`, b.when ? `Saturday ${b.when}` : b.online ? 'Online' : 'No time set', b.faculty].filter(Boolean).join(', ')}>
                                                 <span className="block-title">{b.abbr} <span className="block-st">{b.st}</span></span>
-                                                {b.online && <span className="block-meta">Online</span>}
+                                                {b.when ? <span className="block-meta">{b.when}</span> : b.online && <span className="block-meta">Online</span>}
                                                 {b.faculty && <span className="block-meta">{b.faculty}</span>}
                                             </button>
                                         )}

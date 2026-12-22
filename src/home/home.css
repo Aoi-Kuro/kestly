@@ -63,3 +63,49 @@ html.vt-nav .home-logo .logo-rays { animation: rays-breathe 5s ease-in-out 1.4s 
   .home-actions { flex-direction: column; width: 100%; max-width: 320px; gap: 10px; margin-top: 28px; }
   .home-btn { width: 100%; }
 }
+
+/* ── The wall: real courses piled in rows behind everything, turned, faint, drifting ──
+   Its colours are the same in both themes and only its opacity changes, so switching
+   theme never repaints it: the page crossfade reuses what was drawn. Each row is its
+   own layer and drifts on the compositor. */
+.home-top, .home-main { position: relative; z-index: 1; }
+.wall {
+  position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; user-select: none;
+  opacity: .16;
+  /* Quieter behind the logo and the words. */
+  mask-image: radial-gradient(ellipse 46% 50% at 50% 50%, rgba(0, 0, 0, .12) 20%, #000 100%);
+}
+:root[data-theme="light"] .wall { opacity: .24; }
+.wall-field {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; rotate: var(--angle);
+  display: flex; flex-direction: column; gap: var(--gap); contain: layout paint style;
+}
+.wall-row {
+  display: flex; gap: var(--gap); height: var(--row); will-change: transform;
+  animation: wall-drift 64s ease-in-out infinite alternate;
+}
+.wall-row:nth-child(even) { animation-direction: alternate-reverse; }
+.wall-card {
+  flex-shrink: 0; min-width: 170px; max-width: 250px; display: flex; align-items: center; gap: 10px; padding: 0 16px 0 12px;
+  border-radius: 9px; background: rgba(150, 150, 150, .14); box-shadow: inset 2px 0 0 hsl(var(--hue) 75% 58%);
+  /* Card by card: in at its own moment (--d), out at another (--o), from wherever it is. */
+  opacity: 0; transition: opacity .3s ease var(--o);
+}
+.wall.is-on .wall-card { opacity: 1; transition: opacity .9s ease var(--d); }
+.wall-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.wall-text b { font-size: 13px; font-weight: 650; letter-spacing: .01em; white-space: nowrap; color: #a3a3a3; }
+.wall-text span { font-size: 12px; color: #858585; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes wall-drift { from { transform: translateX(-90px); } to { transform: translateX(90px); } }
+.reduce-motion .wall-row { animation: none; }
+.reduce-motion .wall-card { transition: none; }
+@media (prefers-reduced-motion: reduce) { .wall-row { animation: none; } .wall-card { transition: none; } }
+
+/* Who made it, and where its code is. */
+.home-foot {
+  position: relative; z-index: 1; display: flex; justify-content: center; align-items: center; gap: 14px;
+  padding: 0 24px 22px; font-size: 13px; animation: fade-in .6s ease 1.1s backwards;
+}
+.home-foot a { display: inline-flex; align-items: center; color: var(--faint); text-decoration: none; transition: color .15s; }
+.home-foot a:hover, .home-foot a:focus-visible { color: var(--text); }
+.home-gh { width: 16px; height: 16px; fill: currentColor; }
+html.vt-nav .home-foot { animation-name: none; }

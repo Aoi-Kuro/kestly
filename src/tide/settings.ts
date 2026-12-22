@@ -1,8 +1,9 @@
 // Monitor's settings, kept in this browser (localStorage) and followed by other
-// open tabs. "Reduce motion" is the whole site's (theme-init.js applies it
-// before the first paint of every page).
+// open tabs. "Reduce motion" is the whole site's (lib/motion.ts).
 
 import React from 'react';
+
+import { useReduceMotion } from '../lib/motion';
 
 /** Steps: each download's numbers held until the next. Smooth / Straight: a
  *  change spread over the time since the download before it. */
@@ -19,6 +20,8 @@ export type OpenView = 'chart' | 'table' | 'last';
 export interface TideSettings {
     line: LineMode;
     points: boolean;
+    /** The box with the numbers at the pointer, over a course's chart. */
+    tips: boolean;
     metric: Metric;
     view: OpenView;
     filter: CourseFilter;
@@ -27,8 +30,7 @@ export interface TideSettings {
 }
 
 const KEY = 'kestly.tide';
-const MOTION_KEY = 'kestly.motion';
-export const DEFAULTS: TideSettings = { line: 'steps', points: false, metric: 'pct', view: 'chart', filter: 'all', mine: false, auto: true };
+export const DEFAULTS: TideSettings = { line: 'steps', points: false, tips: true, metric: 'pct', view: 'chart', filter: 'all', mine: false, auto: true };
 
 const read = (): TideSettings => {
     try {
@@ -50,25 +52,14 @@ export const lastView = (): SheetView => {
 };
 export const rememberView = (v: SheetView) => { try { localStorage.setItem(LAST_VIEW_KEY, v); } catch { /* private mode */ } };
 
-const readMotion = () => { try { return localStorage.getItem(MOTION_KEY) === 'reduce'; } catch { return false; } };
-
-/** Animations wanted: neither the site setting nor the device asks for less motion. */
-export const motionOK = () => !document.documentElement.classList.contains('reduce-motion')
-    && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+export { motionOK } from '../lib/motion';
 
 export const useTideSettings = () => {
     const [settings, setState] = React.useState<TideSettings>(read);
-    const [reduceMotion, setReduce] = React.useState(readMotion);
+    const { reduceMotion, setReduceMotion } = useReduceMotion();
 
     React.useEffect(() => {
-        const onStorage = (e: StorageEvent) => {
-            if (e.key === KEY) setState(read());
-            if (e.key === MOTION_KEY) {
-                const r = readMotion();
-                document.documentElement.classList.toggle('reduce-motion', r);
-                setReduce(r);
-            }
-        };
+        const onStorage = (e: StorageEvent) => { if (e.key === KEY || e.key === null) setState(read()); };
         window.addEventListener('storage', onStorage);
         return () => window.removeEventListener('storage', onStorage);
     }, []);
@@ -81,11 +72,12 @@ export const useTideSettings = () => {
         });
     }, []);
 
-    const setReduceMotion = React.useCallback((on: boolean) => {
-        try { if (on) localStorage.setItem(MOTION_KEY, 'reduce'); else localStorage.removeItem(MOTION_KEY); } catch { /* private mode */ }
-        document.documentElement.classList.toggle('reduce-motion', on);
-        setReduce(on);
-    }, []);
+    /** Monitor's settings as at first (Reduce motion included); the Builder plan is untouched. */
+    const reset = React.useCallback(() => {
+        try { localStorage.removeItem(KEY); localStorage.removeItem(LAST_VIEW_KEY); } catch { /* private mode */ }
+        setState(DEFAULTS);
+        setReduceMotion(false);
+    }, [setReduceMotion]);
 
-    return { settings, set, reduceMotion, setReduceMotion };
+    return { settings, set, reset, reduceMotion, setReduceMotion };
 };

@@ -81,7 +81,8 @@ const HIDDEN_MS = 60 * 60_000;
 const POLL_AT_SECOND = 20;
 
 /** Places for a term: every minute while the tab is visible, at least hourly while hidden. */
-export const usePlaces = (termId: string | undefined) => {
+/** auto off: no polling, only the first load, a page coming back into view, and refresh(). */
+export const usePlaces = (termId: string | undefined, auto = true) => {
     const [state, setState] = React.useState<{ file?: PlacesFile, live: boolean, loading: boolean, error?: string }>({ live: false, loading: false });
     const lastFetch = React.useRef(0);
 
@@ -100,18 +101,23 @@ export const usePlaces = (termId: string | undefined) => {
     React.useEffect(() => {
         setState({ live: false, loading: false });
         refresh();
+        const onShow = () => { if (document.visibilityState === 'visible') refresh(true); };
+        document.addEventListener('visibilitychange', onShow);
+        return () => document.removeEventListener('visibilitychange', onShow);
+    }, [refresh]);
+
+    // Polling: first at the next hh:mm:20, then every minute (hidden tabs: hourly).
+    React.useEffect(() => {
+        if (!auto) return;
         const tick = () => {
             const visible = document.visibilityState === 'visible';
             if (visible || Date.now() - lastFetch.current >= HIDDEN_MS) refresh(true);
         };
-        // First poll at the next hh:mm:20, then every minute.
         let interval = 0;
         const wait = ((POLL_AT_SECOND - new Date().getSeconds() + 60) % 60 || 60) * 1000;
         const first = window.setTimeout(() => { tick(); interval = window.setInterval(tick, 60_000); }, wait);
-        const onShow = () => { if (document.visibilityState === 'visible') refresh(true); };
-        document.addEventListener('visibilitychange', onShow);
-        return () => { window.clearTimeout(first); window.clearInterval(interval); document.removeEventListener('visibilitychange', onShow); };
-    }, [refresh]);
+        return () => { window.clearTimeout(first); window.clearInterval(interval); };
+    }, [refresh, auto]);
 
     return { ...state, refresh };
 };

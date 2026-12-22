@@ -8,6 +8,7 @@ import { Cross } from '../components/Icons';
 import { Logo } from '../components/Logo';
 import { ThemeButton } from '../components/ThemeButton';
 import { Modal } from '../components/Modal';
+import { PageNav } from '../components/PageNav';
 import { loadTerm, useReqs } from '../lib/data';
 import type { Course, ReqFile, Section, Term } from '../lib/data';
 import { sectionWhen } from '../lib/plan';
@@ -154,7 +155,7 @@ const Card: React.FC<CardProps> = React.memo(({ r, i, now, line, metric, anchors
     // % full, or % available (free seats, of the first capacity).
     const value = useCountUp(metric === 'pct' ? r.load : Math.max(0, r.capRatio - r.load));
     return (
-        <button type="button" className={`card is-${fullness(r.fill)}`} style={{ '--i': Math.min(i, 16) } as React.CSSProperties} onClick={() => onOpen(r.c.abbr)}>
+        <button type="button" data-k={r.c.abbr} className={`card is-${fullness(r.fill)}`} style={{ '--i': Math.min(i, 16) } as React.CSSProperties} onClick={() => onOpen(r.c.abbr)}>
             <div className="card-head">
                 <b>{r.c.abbr}</b>
                 <span className="card-pct">{pct(value)}{metric === 'avail' && <small key="free"> free</small>}</span>
@@ -172,6 +173,59 @@ const Card: React.FC<CardProps> = React.memo(({ r, i, now, line, metric, anchors
     );
 });
 
+/**
+ * When new data changes which cards are shown or their order, cards glide from
+ * where they were and new ones fade in (FLIP). Only near the screen, so a long
+ * list costs nothing; typing, filters and paging are left alone (src unchanged).
+ */
+const useFlip = (box: React.RefObject<HTMLElement | null>, src: unknown, keys: string) => {
+    const last = React.useRef<{ src: unknown, keys: string, pos: Map<string, [number, number]> } | null>(null);
+    React.useEffect(() => {
+        const forget = () => { last.current = null; };
+        window.addEventListener('resize', forget);
+        return () => window.removeEventListener('resize', forget);
+    }, []);
+    React.useLayoutEffect(() => {
+        const el = box.current;
+        const prev = last.current;
+        if (!el) return;
+        if (prev && prev.keys === keys) { prev.src = src; return; }
+        const o = el.getBoundingClientRect();
+        const pos = new Map<string, [number, number]>();
+        const items = [...el.querySelectorAll<HTMLElement>('[data-k]')];
+        for (const it of items) {
+            const r = it.getBoundingClientRect();
+            pos.set(it.dataset.k!, [r.left - o.left, r.top - o.top]);
+        }
+        last.current = { src, keys, pos };
+        if (!prev || prev.src === src || !prev.keys || !motionOK()) return;
+        const top = -o.top - innerHeight * 0.5, bottom = -o.top + innerHeight * 1.5;
+        let fresh = 0;
+        for (const it of items) {
+            const [x, y] = pos.get(it.dataset.k!)!;
+            if (y < top || y > bottom) continue;
+            const was = prev.pos.get(it.dataset.k!);
+            if (!was) {
+                it.animate([{ opacity: 0, transform: 'translateY(8px) scale(.97)' }, { opacity: 1, transform: 'none' }],
+                    { duration: 380, delay: 120 + Math.min(fresh++, 12) * 25, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+            } else if (Math.abs(was[0] - x) > 0.5 || Math.abs(was[1] - y) > 0.5) {
+                it.animate([{ transform: `translate(${was[0] - x}px, ${was[1] - y}px)` }, { transform: 'none' }],
+                    { duration: 480, easing: 'cubic-bezier(.2,.8,.2,1)' });
+            }
+        }
+    });
+};
+
+/** The courses at the top of the list when the page opens: their history loads first. */
+const firstCourses = (term: Term, mine: boolean) => {
+    const plan = new Set(mine ? readPlan() : []);
+    return term.courses
+        .filter((c) => c.sections.some((x) => x.cap > 0) && (!mine || plan.has(c.abbr)))
+        .map((c) => c.abbr)
+        .sort((a, b) => a.localeCompare(b))
+        .slice(0, PAGE);
+};
+
 /** Auto-update: every 15 s right after an opening, every minute while registration
  *  is open (half an hour before the first opening to the add deadline), else every 5 minutes. */
 const autoPeriod = (tl: Timeline, t: number) => {
@@ -181,7 +235,7 @@ const autoPeriod = (tl: Timeline, t: number) => {
 
 export const Tide: React.FC = () => {
     const { theme, toggle } = useTheme();
-    const { settings, set, reduceMotion, setReduceMotion } = useTideSettings();
+    const { settings, set, reset, reduceMotion, setReduceMotion } = useTideSettings();
     const reqs = useReqs(TERM);
     const plan = usePlanCourses();
     const [term, setTerm] = React.useState<Term | null>(null);
@@ -197,6 +251,23 @@ export const Tide: React.FC = () => {
     const busyRef = React.useRef(false);
     const lastUpdate = React.useRef(0);
     const hist = React.useMemo(() => (term && !SAMPLE ? realHistory(term) : null), [term]);
+    const mineAtStart = React.useRef(settings.mine);
+    /** The first load: the top of the list first, then the rest. */
+    const begin = React.useCallback(async () => {
+        if (!hist || !term || busyRef.current) return;
+        busyRef.current = true;
+        setBusy(true);
+        try {
+            setSrc(await hist.start(firstCourses(term, mineAtStart.current), setSrc));
+            lastUpdate.current = Date.now();
+            setError(null);
+        } catch (e) {
+            setError(e instanceof Error ? e.message : String(e));
+        } finally {
+            busyRef.current = false;
+            setBusy(false);
+        }
+    }, [hist, term]);
     const update = React.useCallback(async () => {
         if (!hist || busyRef.current) return;
         busyRef.current = true;
@@ -245,8 +316,8 @@ export const Tide: React.FC = () => {
     }, []);
     React.useEffect(() => {
         if (SAMPLE && term) { const x = sampleSource(term); if (x) setSrc({ ...x, now: x.tl.end }); }
-        else void update();
-    }, [term, update]);
+        else void begin();
+    }, [term, begin]);
     React.useEffect(() => {
         history.replaceState(null, '', open ? `#${encodeURIComponent(open)}` : location.pathname);
     }, [open]);
@@ -285,15 +356,17 @@ export const Tide: React.FC = () => {
     }
 
     const current = open ? rows.find((r) => r.c.abbr === open) : undefined;
+    const listBox = React.useRef<HTMLDivElement>(null);
+    useFlip(listBox, src, groups.map((g) => `${g.key}:${g.rows.map((r) => r.c.abbr).join(',')}`).join(';'));
 
     return (
         <div className="app tide">
             <header className="top">
                 <a className="brand" href="/" aria-label="Kestly home">
                     <Logo />
-                    <span>Kestly</span>
+                    <span className="brand-name">Kestly</span>
                 </a>
-                <span className="tide-name">Tide</span>
+                <PageNav current="tide" />
                 <div className="spacer" />
                 {SAMPLE
                     ? <span className="sample-pill" title="Real courses and capacities; simulated enrolment">Sample data</span>
@@ -310,7 +383,7 @@ export const Tide: React.FC = () => {
                             </div>
                         </div>
                     )}
-                <SettingsMenu settings={settings} set={change} reduceMotion={reduceMotion} setReduceMotion={setReduceMotion} />
+                <SettingsMenu settings={settings} set={change} reduceMotion={reduceMotion} setReduceMotion={setReduceMotion} reset={reset} />
                 <ThemeButton theme={theme} onToggle={toggle} />
             </header>
 
@@ -361,10 +434,10 @@ export const Tide: React.FC = () => {
                     </section>
                 )}
 
-                <div key={listKey} className={listKey ? 'list-swap' : undefined}>
+                <div key={listKey} ref={listBox} className={listKey ? 'list-swap' : undefined}>
                     {groups.map((g) => (
                         <section key={g.key || 'all'} className="group">
-                            {g.key && <h2 className="group-head">{g.key}</h2>}
+                            {g.key && <h2 className="group-head" data-k={`group:${g.key}`}>{g.key}</h2>}
                             <div className="cards">
                                 {g.rows.map((r) => <Card key={r.c.abbr} r={r} i={visible.indexOf(r)} now={src!.now} line={settings.line} metric={settings.metric} anchors={anchors} onOpen={openCourse} />)}
                             </div>
@@ -463,7 +536,7 @@ const CourseSheet: React.FC<SheetProps> = ({ row, course, reqs, tl, now, anchors
             {view === 'reqs' ? <div className="req-body sheet-reqs"><ReqBody abbr={s.abbr} termName="Spring 2027" reqs={reqs} /></div>
             : view === 'table' ? <NowTable rows={drawn.map((d) => d.s)} total={total} tl={tl} course={course} /> : (<>
             <SectionChart lines={drawn} base={base} viewKey={`${range}|${type}`} opens={tl.opens} now={now} focus={hoverKey ?? focus}
-                line={settings.line} points={settings.points} metric={settings.metric} anchors={anchors} />
+                line={settings.line} points={settings.points} tips={settings.tips} metric={settings.metric} anchors={anchors} />
 
             <div className="legend">
                 {drawn.map(({ s: sec, style }) => {

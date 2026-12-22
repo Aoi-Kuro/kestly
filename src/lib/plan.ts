@@ -90,5 +90,25 @@ export const fmtMeeting = (m: Meeting) => `${m.days} ${fmtTime(m.start)}–${fmt
 export const sectionWhen = (s: Section) =>
     s.meetings.length ? s.meetings.map(fmtMeeting).join(', ') : s.online ? 'Online' : 'No time set';
 
+// ---- times as shown in the Builder: its clock setting (24 or 12 hours) ----
+// fmtTime and sectionWhen above stay 24-hour: change notices compare them.
+let clock12 = false;
+export const setClock12 = (on: boolean) => { clock12 = on; };
+
+const half = (min: number) => (Math.floor(min / 60) % 24 < 12 ? 'AM' : 'PM');
+const h12 = (min: number) => ((Math.floor(min / 60) + 11) % 12) + 1;
+/** "14:30" or "2:30 PM". */
+export const showTime = (min: number) => (clock12 ? `${h12(min)}:${String(min % 60).padStart(2, '0')} ${half(min)}` : fmtTime(min));
+/** An hour of the calendar's side: "14:00" or "2 PM". */
+export const showHour = (min: number) => (clock12 ? `${h12(min)} ${half(min)}` : fmtTime(min));
+/** "14:00–14:50", "2:00–2:50 PM", or "11:00 AM–12:15 PM". */
+export const showRange = (a: number, b: number) => {
+    if (!clock12) return `${fmtTime(a)}–${fmtTime(b)}`;
+    const t = (m: number) => `${h12(m)}:${String(m % 60).padStart(2, '0')}`;
+    return half(a) === half(b) ? `${t(a)}–${t(b)} ${half(b)}` : `${showTime(a)}–${showTime(b)}`;
+};
+export const showWhen = (s: Section) =>
+    s.meetings.length ? s.meetings.map((m) => `${m.days} ${showRange(m.start, m.end)}`).join(', ') : s.online ? 'Online' : 'No time set';
+
 export const overlaps = (a: Meeting, b: Meeting) =>
     [...a.days].some((d) => b.days.includes(d)) && a.start < b.end && b.start < a.end;

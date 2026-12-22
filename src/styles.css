@@ -301,7 +301,7 @@ html.vt-nav .app { animation: none; }
 .credits-gh { margin-right: auto; align-self: center; display: flex; color: var(--faint); transition: color .15s; }
 .credits-gh:hover, .credits-gh:focus-visible { color: var(--text); }
 .credits-gh svg { width: 16px; height: 16px; fill: currentColor; }
-.foot-actions { display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; gap: 8px; }
+.foot-actions { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 8px; }
 .fit-btn { width: 34px; padding: 0; justify-content: center; }
 .fit-btn.is-on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 /* compact: hours shrink so the whole day fits under the bars */
@@ -700,3 +700,199 @@ html.theme-vt, html.theme-vt *, html.theme-vt *::before, html.theme-vt *::after 
 @media (max-width: 640px) {
   .req { padding: 18px 16px calc(14px + env(safe-area-inset-bottom)); }
 }
+
+/* A dialog or sheet is open: the page under it stays still (see lib/scrollLock.ts). */
+:root.scroll-locked, :root.scroll-locked body { overflow: hidden; }
+.modal-backdrop, .modal { overscroll-behavior: contain; }
+
+/* ── Settings (gear in the top bar) ─────────────────────────────── */
+.settings-btn { width: 34px; padding: 0; justify-content: center; }
+.settings-btn .icon { transition: transform .5s var(--ease); }
+.settings-btn:hover .icon { transform: rotate(45deg); }
+.settings-btn.is-open { border-color: var(--line-strong); background: var(--raised); }
+.settings-btn.is-open .icon { transform: rotate(90deg); }
+
+.set-layer { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
+.set-scrim { position: absolute; inset: 0; pointer-events: none; }
+.set-panel {
+  position: fixed; width: min(340px, calc(100vw - 16px)); max-height: calc(100dvh - var(--top) - 24px); overflow-y: auto;
+  padding: 6px 16px 14px; border-radius: 14px; border: 1px solid var(--line-strong);
+  background: var(--raised); box-shadow: var(--shadow); pointer-events: auto;
+  transform-origin: calc(100% - 17px) -6px; animation: set-in .32s var(--ease) both;
+}
+.set-layer.is-closing .set-panel { animation: set-out .2s var(--ease-io) forwards; }
+@keyframes set-in { from { opacity: 0; transform: translateY(-6px) scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes set-out { to { opacity: 0; transform: translateY(-4px) scale(.96); } }
+.set-grip { display: none; }
+
+.set-sec { padding: 10px 0 4px; animation: set-rise .4s var(--ease) both; animation-delay: calc(60ms + var(--i) * 55ms); }
+.set-sec + .set-sec { border-top: 1px solid var(--line); }
+@keyframes set-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.set-sec h3 { margin: 2px 0 6px; font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 7px 0; }
+.set-row.is-stack { flex-direction: column; align-items: stretch; gap: 8px; }
+.set-label { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13.5px; font-weight: 550; }
+.set-hint { font-size: 12px; font-weight: 400; color: var(--muted); line-height: 1.35; }
+.set-hint a { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+.set-swap { display: block; animation: set-hint .3s var(--ease) both; }
+@keyframes set-hint { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+/* Segmented choice: a thumb slides under the chosen option. */
+.tseg {
+  position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  padding: 3px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); flex-shrink: 0;
+}
+.set-row:not(.is-stack) .tseg { min-width: 150px; }
+.tseg-thumb {
+  position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--n));
+  border-radius: 7px; background: var(--accent); box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+  transform: translateX(calc(var(--i) * 100%)); transition: transform .38s cubic-bezier(.3, 1.3, .5, 1);
+}
+.tseg button {
+  position: relative; z-index: 1; height: 30px; padding: 0 6px; border: 0; background: none; border-radius: 7px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  font-size: 12.5px; color: var(--muted); white-space: nowrap; transition: color .25s;
+}
+.tseg button:hover { color: var(--text); }
+.tseg button.is-on { color: var(--accent-ink); font-weight: 600; }
+.tseg button:active { transform: scale(.96); }
+.line-icon { width: 20px; height: 13px; flex-shrink: 0; }
+.line-icon path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.line-icon.is-on path { stroke-dasharray: 1; animation: line-draw .6s var(--ease-io) both; }
+@keyframes line-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+/* On/off switch: the knob slides, a little stretch on the way. */
+.switch {
+  position: relative; flex-shrink: 0; width: 40px; height: 24px; padding: 0; border-radius: 999px;
+  border: 1px solid var(--line-strong); background: var(--surface); transition: background-color .25s, border-color .25s;
+}
+.switch-knob {
+  position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 999px; background: var(--muted);
+  transition: transform .34s cubic-bezier(.3, 1.4, .5, 1), background-color .25s, width .2s;
+}
+.switch:active .switch-knob { width: 22px; }
+.switch.is-on { background: var(--accent); border-color: var(--accent); }
+.switch.is-on .switch-knob { transform: translateX(16px); background: var(--accent-ink); }
+.switch.is-on:active .switch-knob { transform: translateX(12px); }
+
+@media (max-width: 560px) {
+  /* Phones: a sheet from the bottom, the page dimmed behind it. */
+  .set-scrim { pointer-events: auto; background: rgba(0, 0, 0, .45); animation: set-fade .25s ease both; }
+  .set-layer.is-closing .set-scrim { animation: set-fade-out .2s ease forwards; }
+  .set-panel {
+    top: auto !important; right: 0 !important; left: 0; bottom: 0; width: 100%; max-height: 86dvh;
+    border-radius: 16px 16px 0 0; border-bottom: 0; padding: 4px 18px calc(16px + env(safe-area-inset-bottom));
+    animation: set-up .38s var(--ease) both;
+  }
+  .set-layer.is-closing .set-panel { animation: set-down .22s var(--ease-io) forwards; }
+  .set-grip { display: block; width: 38px; height: 4px; margin: 6px auto 2px; border-radius: 4px; background: var(--line-strong); }
+  .set-row:not(.is-stack) .tseg { min-width: 140px; }
+  .hide-xs { display: none; }
+}
+@keyframes set-fade { from { opacity: 0; } }
+@keyframes set-fade-out { to { opacity: 0; } }
+@keyframes set-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes set-down { to { transform: translateY(100%); } }
+
+/* Auto-update on: the Update button folds away to the right edge (and back when turned off). */
+.update-wrap { display: grid; grid-template-columns: 1fr; transition: grid-template-columns .42s var(--ease), margin-left .42s var(--ease), opacity .3s ease, transform .42s var(--ease); }
+.update-fold { min-width: 0; overflow: hidden; padding: 2px; margin: -2px; }
+.update-wrap.is-hidden { grid-template-columns: 0fr; margin-left: -10px; opacity: 0; transform: scale(.9); pointer-events: none; }
+.update-btn { position: relative; white-space: nowrap; }
+.update-at { display: inline-block; animation: set-hint .45s var(--ease) both; }
+
+/* GitHub link at the foot of the settings. */
+.set-link {
+  display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 11px 2px 2px; border-top: 1px solid var(--line);
+  color: var(--muted); font-size: 13px; text-decoration: none; transition: color .2s;
+  animation: set-rise .4s var(--ease) both; animation-delay: calc(60ms + var(--i) * 55ms);
+}
+.set-link:hover { color: var(--text); text-decoration: none; }
+.set-gh { width: 16px; height: 16px; fill: currentColor; flex-shrink: 0; transition: transform .35s var(--ease); }
+.set-link:hover .set-gh { transform: rotate(-8deg) scale(1.08); }
+.set-arrow { width: 14px; height: 14px; margin-left: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .3s var(--ease); }
+.set-link:hover .set-arrow { transform: translate(2px, -2px); }
+
+/* Backup, reset: buttons at the foot of the settings. */
+.set-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 4px 0 6px; }
+.set-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 10px;
+  border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  font-size: 12.5px; font-weight: 550; white-space: nowrap;
+  transition: background-color .2s, border-color .2s, color .2s, transform .15s var(--ease);
+}
+.set-btn .icon { width: 15px; height: 15px; }
+.set-btn:hover { border-color: var(--line-strong); }
+.set-btn:active { transform: scale(.97); }
+.set-btn.is-danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+.set-confirm { display: grid; gap: 8px; margin: 4px 0 6px; padding: 10px; border-radius: 10px; border: 1px solid var(--line-strong); font-size: 12.5px; color: var(--muted); animation: set-rise .3s var(--ease) both; }
+.set-confirm b { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.set-confirm-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.set-note { margin: 2px 0 6px; font-size: 12px; color: var(--muted); animation: set-hint .3s var(--ease) both; }
+.set-note.is-bad { color: var(--bad); }
+.set-foot { padding-top: 10px; border-top: 1px solid var(--line); }
+.set-reset { width: 100%; color: var(--muted); }
+.set-reset:hover { color: var(--text); }
+.set-reset .icon { transition: transform .5s var(--ease); }
+.set-reset.is-armed { color: var(--bad); border-color: var(--bad); }
+.set-reset.is-armed .icon { transform: rotate(-120deg); }
+.set-reset.is-done { color: var(--ok); border-color: var(--ok); }
+.set-reset.is-done .icon { transform: rotate(-360deg); }
+.set-panel { overscroll-behavior: contain; }
+
+/* Full sections, when the setting dims them. */
+.opt.is-full { opacity: .45; transition: opacity .2s; }
+.opt.is-full:hover { opacity: .8; }
+
+/* Craft / Tide beside the logo: the current page lit, an orange line on the bar's
+   bottom edge under it; the other dimmed. The line slides from one to the other as
+   the page changes (view transition). */
+.pages { position: relative; align-self: stretch; display: flex; padding-left: 8px; flex-shrink: 0; }
+.pages::before { content: ''; position: absolute; left: 0; top: 50%; width: 1px; height: 22px; margin-top: -11px; background: var(--line-strong); }
+.page-link {
+  position: relative; display: inline-flex; align-items: center; padding: 0 12px;
+  font-size: 14.5px; font-weight: 600; color: var(--muted); text-decoration: none; transition: color .2s;
+}
+.page-link:hover { color: var(--text); text-decoration: none; }
+.page-link.is-on { color: var(--text); }
+.page-line { position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px; background: #FF8A3D; view-transition-name: page-line; }
+.page-name { position: relative; transition: transform .15s var(--ease); }
+.page-link:active .page-name { transform: scale(.95); }
+::view-transition-group(page-line) { animation-duration: .45s; animation-timing-function: cubic-bezier(.3, 1.2, .5, 1); }
+html:not(.vt-nav) .page-line { transform-origin: center; animation: page-line-in .45s var(--ease) both; }
+@keyframes page-line-in { from { transform: scaleX(0); opacity: 0; } }
+
+/* Phones: the switcher stays in the bar, so the word "Kestly" gives way. */
+@media (max-width: 640px) {
+  .top { gap: 6px; padding: 0 10px; }
+  .brand { margin-right: 0; }
+  .brand-name { display: none; }
+  .pages { padding-left: 4px; }
+  .page-link { padding: 0 9px; font-size: 14px; }
+  .page-line { left: 7px; right: 7px; }
+}
+/* The bar never squeezes its buttons; only the semester picker gives way. */
+.top > * { flex-shrink: 0; }
+.top > .term-select { flex-shrink: 1; min-width: 0; }
+@media (max-width: 640px) {
+  .top .btn:has(> .hide-sm) { width: 34px; padding: 0; justify-content: center; }
+}
+@media (max-width: 400px) {
+  .top { gap: 5px; padding: 0 8px; }
+  .pages { padding-left: 3px; }
+  .page-link { padding: 0 8px; font-size: 13.5px; }
+  .page-line { left: 6px; right: 6px; }
+  .term-select { width: 112px; }
+  .term-select .select-btn { padding: 5px 7px 5px 9px; gap: 4px; font-size: 13px; }
+  .top .btn, .top .btn:has(> .hide-sm) { width: 32px; }
+}
+@media (max-width: 350px) {
+  .term-select .chevron { display: none; }
+  .term-select .select-value { overflow: hidden; }
+  .term-select .term-short { overflow: hidden; text-overflow: ellipsis; }
+}
+/* A folded item gives back exactly one gap, whatever the bar's gap on this screen. */
+.top { --gap: 10px; gap: var(--gap); }
+.top .update-wrap.is-hidden { margin-left: calc(-1 * var(--gap)); }
+@media (max-width: 640px) { .top { --gap: 6px; } }
+@media (max-width: 400px) { .top { --gap: 5px; } }
