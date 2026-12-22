@@ -51,7 +51,9 @@ export const RegMap: React.FC<{ dates: KeyDates, onClose: () => void }> = ({ dat
     if (now >= list[n - 1].at) nowX = 100;
     else if (now > list[0].at) {
         const i = list.findIndex((s, j) => s.at <= now && now < list[j + 1].at);
-        nowX = xOf(i) + (now - list[i].at) / (list[i + 1].at - list[i].at) * (xOf(i + 1) - xOf(i));
+        // At most 80% of the way: a stop not yet reached never looks reached (the
+        // night before Round 1 is 99% of the way from 'Schedules posted').
+        nowX = xOf(i) + .8 * (now - list[i].at) / (list[i + 1].at - list[i].at) * (xOf(i + 1) - xOf(i));
     }
     const segPhase = (i: number): Phase => phaseAt(dates, group, list[i].at);
     // Phase captions: merge neighbouring segments in the same phase.

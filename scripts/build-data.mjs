@@ -8,11 +8,15 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { getDocumentProxy, getResolvedPDFJS } from 'unpdf';
 import XLSX from 'xlsx';
 
 import {
     discoverTerms, parseScheduleRows, placesOf, registrarXlsUrl, REGISTRAR_SCHEDULES_PAGE,
 } from '../supabase/functions/_shared/schedule.ts';
+import {
+    parseRequisitePages, readPdfPages, registrarReqUrl, REQ_LEVELS,
+} from '../supabase/functions/_shared/requisites.ts';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'public', 'data');
@@ -43,6 +47,17 @@ await writeFile(path.join(out, 'terms.json'), JSON.stringify({
     updatedAt: fetchedAt,
     terms: [{ id: term.id, name: term.name }],
 }));
+
+// Prerequisites, corequisites, antirequisites and registration priorities.
+const { OPS } = await getResolvedPDFJS();
+const reqs = {};
+for (const level of REQ_LEVELS) {
+    const res = await fetch(registrarReqUrl(termId, level));
+    if (!res.ok) { console.warn(`requirements level ${level}: HTTP ${res.status}`); continue; }
+    parseRequisitePages(await readPdfPages(await getDocumentProxy(new Uint8Array(await res.arrayBuffer())), OPS), reqs);
+}
+await writeFile(path.join(out, `reqs-${termId}.json`), JSON.stringify({ checkedAt: fetchedAt, changedAt: fetchedAt, courses: reqs }));
+console.log(`Requirements: ${Object.keys(reqs).length} courses`);
 
 const sections = term.courses.reduce((n, c) => n + c.sections.length, 0);
 console.log(`${term.name} (${termId}): ${term.courses.length} courses, ${sections} sections -> public/data`);

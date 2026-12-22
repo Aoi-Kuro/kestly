@@ -2,16 +2,18 @@ import React from 'react';
 
 import { Calendar, layout } from './components/Calendar';
 import type { Block, OffGridBlock } from './components/Calendar';
-import { AddRing, Cross } from './components/Icons';
+import { AddRing, Cross, PGlyph, PRing } from './components/Icons';
 import { Seats } from './components/Seats';
 import { Select } from './components/Select';
-import { loadTerm, loadTerms, usePlaces } from './lib/data';
+import { loadTerm, loadTerms, usePlaces, useReqs } from './lib/data';
 import type { Course, LoadedTerm, TermInfo } from './lib/data';
 import {
     nextColor, overlaps, sectionWhen, typeName, typesOf, usePlan, withPlaces,
 } from './lib/plan';
 import type { PlannedCourse } from './lib/plan';
 import { useTheme } from './lib/theme';
+import { Logo } from './components/Logo';
+import { ThemeButton } from './components/ThemeButton';
 import { download, toIcs, toText } from './lib/export';
 import { toPdf } from './lib/pdf';
 import type { PdfOptions } from './lib/pdf';
@@ -22,6 +24,7 @@ import { RegMap } from './components/RegMap';
 import { keyDatesFor } from './lib/keydates';
 import { useChanges } from './lib/changes';
 import { ChangesNotice } from './components/ChangesNotice';
+import { ReqPanel } from './components/ReqPanel';
 
 const LEVELS = [
     { value: 'all', label: 'All levels' },
@@ -53,6 +56,9 @@ export const App: React.FC = () => {
     const [refreshing, setRefreshing] = React.useState(false);
     const [mapOpen, setMapOpen] = React.useState(false);
     const closeMap = React.useCallback(() => setMapOpen(false), []);
+    // The course whose requirements and priorities are open.
+    const [reqAbbr, setReqAbbr] = React.useState<string | null>(null);
+    const closeReq = React.useCallback(() => setReqAbbr(null), []);
     const { theme, toggle: toggleTheme } = useTheme();
     const [compact, setCompact] = React.useState(() => { try { return localStorage.getItem('kestly.compact') === '1'; } catch { return false; } });
     const toggleCompact = () => setCompact((v) => {
@@ -76,6 +82,7 @@ export const App: React.FC = () => {
     const [pickedTerm, setPickedTerm] = React.useState<string>();
     const termId = pickedTerm && terms.some((t) => t.id === pickedTerm) ? pickedTerm : terms[0]?.id;
     const places = usePlaces(termId);
+    const reqs = useReqs(termId);
     // Older snapshots have no "active" flag: treat the newest term as live.
     const isPast = terms.length > 0 && termId !== terms[0].id && terms.find((t) => t.id === termId)?.active !== true;
 
@@ -113,13 +120,14 @@ export const App: React.FC = () => {
 
     // Notices about changes in the planned courses (teacher, time, room, sections, capacity).
     const plannedAbbrs = React.useMemo(() => planned.map((p) => p.abbr), [planned]);
-    const recheck = React.useCallback(() => { places.refresh(true); reloadTerm(); }, [places.refresh, reloadTerm]);
+    const recheck = React.useCallback(() => { places.refresh(true); reloadTerm(); reqs.reload(); }, [places.refresh, reloadTerm, reqs.reload]);
     const changes = useChanges({
         termId,
         courses: courseMap,
         places: live,
         ready: !isPast && termLive && term?.id === termId && places.live && !!live,
         planned: plannedAbbrs,
+        reqs: reqs.live ? reqs.file?.courses : undefined,
         recheck,
     });
 
@@ -326,7 +334,7 @@ export const App: React.FC = () => {
         <div className="app">
             <header className="top">
                 <a className="brand" href="/" aria-label="Kestly home">
-                    <svg viewBox="5 5 54 54" aria-hidden><defs><mask id="brand-gap"><rect width="64" height="64" fill="#fff"/><path d="M32 37Q21 31 7 34V54Q21 51 32 57Q43 51 57 54V34Q43 31 32 37Z" stroke="#000" strokeWidth="3" strokeLinejoin="round"/></mask></defs><g mask="url(#brand-gap)"><g stroke="#FF8A3D" strokeWidth="3.6" strokeLinecap="round"><line x1="19.01" y1="23.50" x2="13.81" y2="20.50"/><line x1="24.50" y1="18.01" x2="21.50" y2="12.81"/><line x1="32" y1="16" x2="32" y2="10"/><line x1="39.50" y1="18.01" x2="42.50" y2="12.81"/><line x1="44.99" y1="23.50" x2="50.19" y2="20.50"/></g><circle cx="32" cy="31" r="10" fill="#FF8A3D"/></g><path className="pg" d="M30.8 37.7Q21 31.2 7 34V54Q21 51 30.8 56.4Z"/><path className="pg" d="M33.2 37.7Q43 31.2 57 34V54Q43 51 33.2 56.4Z"/></svg>
+                    <Logo />
                     <span>Kestly</span>
                 </a>
                 {termOptions.length > 0 && termId && (
@@ -351,11 +359,7 @@ export const App: React.FC = () => {
                         <span className="hide-sm">Registration map</span>
                     </button>
                 )}
-                <button type="button" className="btn theme-btn" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} title={theme === 'dark' ? 'Light theme' : 'Dark theme'}>
-                    {theme === 'dark'
-                        ? <svg key="sun" className="icon swap" viewBox="0 0 24 24" aria-hidden><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></svg>
-                        : <svg key="moon" className="icon swap" viewBox="0 0 24 24" aria-hidden><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" /></svg>}
-                </button>
+                <ThemeButton theme={theme} onToggle={toggleTheme} />
             </header>
 
             <div className="layout">
@@ -398,7 +402,7 @@ export const App: React.FC = () => {
                             {results.map((c, i) => {
                                 const added = planned.some((p) => p.abbr === c.abbr);
                                 return (
-                                    <li key={c.abbr} style={{ '--i': Math.min(i, 12) } as React.CSSProperties}>
+                                    <li key={c.abbr} className="result-item" style={{ '--i': Math.min(i, 12) } as React.CSSProperties}>
                                         <button type="button" className={`result ${added ? 'is-added' : ''}`} onClick={() => (added ? removeCourse(c.abbr) : addCourse(c))}>
                                             <span className="result-main">
                                                 <span className="abbr">{c.abbr}</span>
@@ -406,6 +410,10 @@ export const App: React.FC = () => {
                                                 <span className="meta">{c.school}{QUAD}{c.ects} ECTS{QUAD}{c.sections.length} section{c.sections.length === 1 ? '' : 's'}</span>
                                             </span>
                                             <span className="add" aria-label={added ? 'Remove' : 'Add'}><AddRing added={added} /></span>
+                                        </button>
+                                        <button type="button" className="req-ring" onClick={() => setReqAbbr(c.abbr)}
+                                            aria-label={`Requirements and priorities of ${c.abbr}`} title="Prerequisites and registration priority">
+                                            <PRing />
                                         </button>
                                     </li>
                                 );
@@ -431,6 +439,8 @@ export const App: React.FC = () => {
                                                 {clash ? <span className="tag tag-bad">Clash</span>
                                                     : missing.length > 0 && <span className="tag">{missing.length} to pick</span>}
                                             </button>
+                                            <button type="button" className="icon-btn icon-btn-info" onClick={() => setReqAbbr(p.abbr)}
+                                                aria-label={`Requirements and priorities of ${p.abbr}`} title="Prerequisites and registration priority"><PGlyph size={10} /></button>
                                             <button type="button" className="icon-btn" onClick={() => leave([p.abbr], () => removeCourse(p.abbr))} aria-label={`Remove ${p.abbr}`}><Cross size={10} /></button>
                                         </li>
                                     );
@@ -540,7 +550,16 @@ export const App: React.FC = () => {
                 </main>
             </div>
             {mapOpen && regDates && <RegMap dates={regDates} onClose={closeMap} />}
-            {changes.report && !mapOpen && <ChangesNotice report={changes.report} planned={planned} onClose={changes.dismiss} />}
+            {reqAbbr && (
+                <ReqPanel
+                    abbr={reqAbbr}
+                    color={planned.find((p) => p.abbr === reqAbbr)?.color}
+                    termName={term?.name}
+                    reqs={reqs}
+                    onClose={closeReq}
+                />
+            )}
+            {changes.report && !mapOpen && !reqAbbr && <ChangesNotice report={changes.report} planned={planned} onClose={changes.dismiss} />}
         </div>
     );
 };

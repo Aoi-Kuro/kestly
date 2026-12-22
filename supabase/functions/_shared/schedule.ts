@@ -173,6 +173,23 @@ export const placesOf = (term: Term): Places => {
     return out;
 };
 
+/** One section's new numbers; null, null: the section is no longer in the schedule. */
+export type PlaceChange = [section: string, enr: number | null, cap: number | null];
+
+/**
+ * What changed between two downloads: enrolled or capacity (a capacity can be
+ * raised or cut), sections that appeared (their first numbers) and sections
+ * that disappeared (null numbers). A section that comes back appears again.
+ */
+export const placeChanges = (prev: Places, next: Places): PlaceChange[] => {
+    const out: PlaceChange[] = [];
+    for (const [k, [enr, cap]] of Object.entries(next)) {
+        if (prev[k]?.[0] !== enr || prev[k]?.[1] !== cap) out.push([k, enr, cap]);
+    }
+    for (const k of Object.keys(prev)) if (!(k in next)) out.push([k, null, null]);
+    return out;
+};
+
 const SEASONS = ['Winter', 'Spring', 'Summer', 'Fall'];
 
 /** "Fall 2026" -> sortable number. Term ids are not chronological (Summer 2023 = 743, Fall 2023 = 723). */

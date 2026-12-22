@@ -5,3 +5,12 @@ try {
     if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
     document.documentElement.dataset.theme = t;
 } catch (e) {}
+// "Reduce motion" in Monitor's settings: for the whole site, before first paint.
+try {
+    if (localStorage.getItem('kestly.motion') === 'reduce') document.documentElement.classList.add('reduce-motion');
+} catch (e) {}
+// A page reached from another Kestly page through the page crossfade
+// (@view-transition in styles.css) skips its own entrance animation.
+addEventListener('pagereveal', function (e) {
+    document.documentElement.classList.toggle('vt-nav', !!e.viewTransition);
+});

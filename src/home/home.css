@@ -1,0 +1,65 @@
+/* The home page: logo, name, one line, two ways in. */
+html.home-page, html.home-page body { height: auto; overflow: visible; }
+.app.home { height: auto; min-height: 100dvh; display: flex; flex-direction: column; }
+.home-top { background: transparent; border-bottom: 0; }
+
+.home-main {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  padding: 0 24px calc(var(--top) + 4vh);
+}
+.home-logo { width: 132px; height: 132px; overflow: visible; }
+.home-logo .pg { fill: var(--text); }
+.home-name { margin: 18px 0 0; font-size: 56px; line-height: 1.05; font-weight: 700; letter-spacing: -.035em; }
+.home-desc { margin: 14px 0 0; max-width: 30em; color: var(--muted); font-size: 17px; line-height: 1.5; text-wrap: balance; }
+
+.home-actions { display: flex; gap: 12px; margin-top: 34px; }
+.home-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  min-width: 172px; height: 50px; padding: 0 20px;
+  border-radius: 12px; border: 1px solid var(--line-strong);
+  background: var(--surface); color: var(--text); font-size: 16px; font-weight: 600;
+  transition: background-color .18s, border-color .18s, transform .25s var(--ease), box-shadow .25s var(--ease);
+}
+.home-btn:hover { text-decoration: none; background: var(--raised); border-color: var(--muted); transform: translateY(-2px); box-shadow: 0 8px 24px -12px rgba(0, 0, 0, .45); }
+.home-btn:active { transform: translateY(0) scale(.98); }
+.home-btn.is-primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+.home-btn.is-primary:hover { background: var(--text); border-color: var(--text); }
+.home-btn .icon { width: 18px; height: 18px; }
+.home-arrow { margin-left: 2px; opacity: .55; transition: transform .25s var(--ease), opacity .25s; }
+.home-btn:hover .home-arrow { transform: translateX(3px); opacity: 1; }
+
+/* Arrival: the sun rises, its rays light one by one, the book opens, then the words and buttons. */
+.app.home { animation: none; }
+.home-logo .logo-sun { transform-box: fill-box; transform-origin: center; animation: sun-rise .9s var(--ease) .1s backwards; }
+.home-logo .logo-rays line { stroke-dasharray: 7; animation: ray-draw .5s var(--ease) backwards; }
+.home-logo .logo-rays line:nth-child(1) { animation-delay: .45s; }
+.home-logo .logo-rays line:nth-child(2) { animation-delay: .52s; }
+.home-logo .logo-rays line:nth-child(3) { animation-delay: .59s; }
+.home-logo .logo-rays line:nth-child(4) { animation-delay: .66s; }
+.home-logo .logo-rays line:nth-child(5) { animation-delay: .73s; }
+.home-logo .pg { animation: page-open .7s var(--ease) backwards; }
+.home-logo .pg:first-of-type { transform-origin: 32px 56px; animation-name: page-open-l; }
+.home-logo .pg:last-of-type { transform-origin: 32px 56px; animation-name: page-open-r; }
+.home-logo .logo-rays { transform-box: view-box; transform-origin: 32px 31px; animation: rays-breathe 5s ease-in-out 1.4s infinite; }
+.home-name { animation: rise .6s var(--ease) .35s backwards; }
+.home-desc { animation: rise .6s var(--ease) .45s backwards; }
+.home-btn { animation: rise .6s var(--ease) backwards; }
+.home-btn:nth-child(1) { animation-delay: .55s; }
+.home-btn:nth-child(2) { animation-delay: .62s; }
+.home-top .theme-btn { animation: fade-in .6s ease .3s backwards; }
+@keyframes sun-rise { from { opacity: 0; transform: translateY(9px) scale(.55); } }
+@keyframes ray-draw { from { stroke-dashoffset: 7; opacity: 0; } }
+@keyframes page-open-l { from { opacity: 0; transform: rotate(-12deg) translateY(3px); } }
+@keyframes page-open-r { from { opacity: 0; transform: rotate(12deg) translateY(3px); } }
+@keyframes rays-breathe { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.05); opacity: .8; } }
+/* Coming here from another Kestly page: the page crossfade and the logo's move are the animation. */
+html.vt-nav .home-logo *, html.vt-nav .home-name, html.vt-nav .home-desc, html.vt-nav .home-btn, html.vt-nav .home-top .theme-btn { animation-name: none; }
+html.vt-nav .home-logo .logo-rays { animation: rays-breathe 5s ease-in-out 1.4s infinite; }
+
+@media (max-width: 560px) {
+  .home-logo { width: 104px; height: 104px; }
+  .home-name { font-size: 44px; }
+  .home-desc { font-size: 16px; }
+  .home-actions { flex-direction: column; width: 100%; max-width: 320px; gap: 10px; margin-top: 28px; }
+  .home-btn { width: 100%; }
+}

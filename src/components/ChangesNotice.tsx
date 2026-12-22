@@ -1,18 +1,22 @@
 import React from 'react';
 
-import type { Change, CourseChanges } from '../lib/changes';
+import type { Change, CourseChanges, ReqField } from '../lib/changes';
 import type { PlannedCourse } from '../lib/plan';
 import { Cross } from './Icons';
 import { Modal } from './Modal';
 
 const LABEL: Record<Change['kind'], string> = {
     faculty: 'Teacher', time: 'Time', room: 'Room', cap: 'Capacity',
-    added: 'New section', removed: 'Removed', gone: 'Removed', back: 'Back',
+    added: 'New section', removed: 'Removed', gone: 'Removed', back: 'Back', req: 'Requirement',
+};
+export const REQ_LABEL: Record<ReqField, string> = {
+    pre: 'Prerequisite', co: 'Corequisite', anti: 'Antirequisite',
+    p1: '1st priority', p2: '2nd priority', p3: '3rd priority', p4: '4th priority',
 };
 
 const Value: React.FC<{ change: Change }> = ({ change: c }) => {
     switch (c.kind) {
-        case 'faculty': case 'time': case 'room': case 'cap':
+        case 'faculty': case 'time': case 'room': case 'cap': case 'req':
             return (
                 <span className="chg-value">
                     <s>{c.from || '—'}</s><span className="chg-arrow" aria-label="now">→</span><b>{c.to || '—'}</b>
@@ -56,7 +60,7 @@ export const ChangesNotice: React.FC<{ report: CourseChanges[], planned: Planned
                                         return (
                                             <li key={i} className={`chg-row chg-${c.kind}`} style={{ '--i': row++ } as React.CSSProperties}>
                                                 <span className={`chg-st ${yours ? 'is-yours' : ''}`} title={yours ? 'Your section' : undefined}>{st}</span>
-                                                <span className="chg-kind">{LABEL[c.kind]}</span>
+                                                <span className="chg-kind">{c.kind === 'req' ? REQ_LABEL[c.field] : LABEL[c.kind]}</span>
                                                 <Value change={c} />
                                             </li>
                                         );

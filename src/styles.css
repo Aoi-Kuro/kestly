@@ -63,6 +63,15 @@ a:hover { text-decoration: underline; }
 .app { min-height: 100vh; animation: page-in .45s var(--ease) backwards; }
 @keyframes page-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
+/* Between Kestly's pages (home, builder, Monitor): one crossfade; the logo flies to
+   its place on the new page and the theme switch stays put. html.vt-nav is set by
+   theme-init.js when a page arrives this way: its own entrance would be a second one. */
+@view-transition { navigation: auto; }
+.brand svg, .home-logo { view-transition-name: kestly-logo; }
+.top .theme-btn { view-transition-name: theme-btn; }
+html.vt-nav .app { animation: none; }
+::view-transition-group(kestly-logo) { animation-duration: .5s; animation-timing-function: cubic-bezier(.2, .7, .3, 1); }
+
 /* ── top bar ─────────────────────────────────────────── */
 .top {
   position: sticky; top: 0; z-index: 40;
@@ -230,6 +239,25 @@ a:hover { text-decoration: underline; }
 .icon-btn { width: 22px; height: 22px; margin-right: 8px; padding: 0; flex-shrink: 0; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--faint); opacity: 0; transition: opacity .15s, color .15s, background-color .15s; }
 .mine-item:hover .icon-btn, .icon-btn:focus-visible { opacity: 1; }
 .icon-btn:hover { color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); }
+/* [P] beside the remove button: same button, neutral colour */
+.icon-btn-info { margin-right: 2px; }
+.icon-btn-info:hover { color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); }
+.icon-btn:active { transform: scale(.88); }
+.icon-btn { transition: opacity .15s, color .15s, background-color .15s, transform .15s var(--ease); }
+
+/* [P] beside the add ring in search results: drawn like the ring */
+.result-item { position: relative; }
+.result-item .add { margin-left: 34px; }
+.result-item:hover .result { background: var(--surface); }
+.req-ring {
+  position: absolute; top: 50%; right: 44px; width: 24px; height: 24px; margin-top: -12px; padding: 0;
+  display: block; border: 0; border-radius: 50%; background: transparent; color: var(--muted);
+  transition: color .2s, transform .25s var(--ease);
+}
+.req-ring svg { display: block; }
+.req-ring:hover { color: var(--accent); transform: scale(1.1); }
+.req-ring:hover .ring-circle { opacity: 1; }
+.req-ring:active { transform: scale(.9); }
 
 /* ── main ────────────────────────────────────────────── */
 .main { min-width: 0; }
@@ -435,6 +463,13 @@ a:hover { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+/* The site's own "Reduce motion" (Monitor's settings): the same, whatever the device says.
+   Animations still end (a dialog closes on its fade's end), just at once. */
+html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after {
+  animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important; transition-delay: 0s !important;
+}
+html.reduce-motion::view-transition-group(*), html.reduce-motion::view-transition-old(*), html.reduce-motion::view-transition-new(*) { animation: none !important; }
 .select-value > .opt-short { flex: 1; }
 .term-short { display: none; }
 
@@ -443,9 +478,10 @@ a:hover { text-decoration: underline; }
 .theme-btn .icon { transition: transform .4s var(--ease); }
 .theme-btn .icon.swap { animation: icon-swap .45s var(--ease) backwards; }
 @keyframes icon-swap { from { opacity: 0; transform: rotate(-90deg) scale(.6); } to { opacity: 1; transform: none; } }
-html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after {
-  transition: background-color .3s ease, color .3s ease, border-color .3s ease, fill .3s ease, stroke .3s ease, box-shadow .3s ease !important;
-}
+/* Theme switch: one crossfade of the whole page (lib/theme.ts), with every
+   element's own transition off meanwhile. */
+html.theme-vt, html.theme-vt *, html.theme-vt *::before, html.theme-vt *::after { transition: none !important; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .3s; animation-timing-function: ease; }
 .theme-btn:hover .icon { transform: rotate(-20deg); }
 .cal.is-fit .block { padding-top: 2px; padding-bottom: 2px; line-height: 1.1; }
 
@@ -605,3 +641,62 @@ html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *
   .chg-row .chg-value { grid-column: 2; }
   .metro-scroll, .lanes-scroll { margin: 0 -16px; padding: 0 16px; }
   }
+
+/* ── requirements and priorities ─────────────────────── */
+.req { width: min(600px, 100%); padding: 18px 20px 14px; }
+.req-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 4px; }
+.req-title { min-width: 0; }
+.req-title h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
+.req-body { display: grid; }
+.req-block + .req-block { margin-top: 10px; padding-top: 6px; border-top: 1px dashed var(--line-strong); }
+.req-variant { margin: 8px 0 0; color: var(--faint); font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; }
+.req-rule {
+  padding: 12px 0; border-bottom: 1px solid var(--line);
+  animation: rise .34s var(--ease) backwards; animation-delay: calc(70ms + var(--i, 0) * 55ms);
+}
+.req-rule:last-child { border-bottom: 0; }
+.req-rule h3 { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.req-none { margin: 0; color: var(--faint); font-size: 13px; }
+.req-note { display: flex; align-items: center; gap: 10px; margin: 14px 0; color: var(--muted); font-size: 13px; animation: rise .3s var(--ease) backwards; }
+
+.req-group { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.req-group .req-group { margin: 2px 0 0; padding: 4px 0 4px 12px; border-left: 2px solid var(--line-strong); }
+.req-group > li { min-width: 0; }
+.req-op {
+  display: inline-block; margin: 0 8px 0 0; padding: 0 6px; border-radius: 5px; vertical-align: 1px;
+  font-size: 10px; font-weight: 700; letter-spacing: .06em; line-height: 16px;
+  color: var(--muted); background: color-mix(in srgb, var(--muted) 14%, transparent);
+}
+.req-group.is-and > li > .req-op { color: var(--text); background: color-mix(in srgb, var(--text) 12%, transparent); }
+.req-leaf { overflow-wrap: anywhere; }
+.req-code { font-weight: 650; margin-right: 6px; white-space: nowrap; }
+.req-name { color: var(--text); }
+.req-grade {
+  display: inline-block; margin-left: 7px; padding: 0 6px; border-radius: 999px; vertical-align: 1px;
+  font-size: 11px; font-weight: 600; line-height: 17px; font-variant-numeric: tabular-nums;
+  color: var(--ok); background: color-mix(in srgb, var(--ok) 13%, transparent);
+}
+
+.req-ladder { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; position: relative; }
+.req-ladder::before {
+  content: ''; position: absolute; left: 10.5px; top: 12px; bottom: 12px; width: 1.5px; background: var(--line-strong);
+  transform-origin: top; animation: ladder-grow .5s var(--ease) backwards; animation-delay: calc(160ms + var(--i, 0) * 55ms);
+}
+@keyframes ladder-grow { from { transform: scaleY(0); } }
+.req-ladder li {
+  position: relative; display: flex; align-items: flex-start; gap: 12px; font-size: 13px;
+  animation: rise .32s var(--ease) backwards; animation-delay: calc(180ms + var(--i, 0) * 55ms + var(--j, 0) * 70ms);
+}
+.req-step {
+  flex-shrink: 0; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--surface); border: 1.5px solid var(--line-strong); color: var(--muted);
+  font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums;
+  animation: step-pop .4s var(--ease) backwards; animation-delay: calc(220ms + var(--i, 0) * 55ms + var(--j, 0) * 70ms);
+}
+.req-ladder li:first-child .req-step { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+@keyframes step-pop { from { transform: scale(.4); opacity: 0; } 70% { transform: scale(1.12); } }
+.req-step-text { min-width: 0; padding-top: 2px; overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+  .req { padding: 18px 16px calc(14px + env(safe-area-inset-bottom)); }
+}

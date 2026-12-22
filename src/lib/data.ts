@@ -3,8 +3,11 @@
 import React from 'react';
 
 import type { Places, Term } from '../../supabase/functions/_shared/schedule.ts';
+import type { ReqFile } from '../../supabase/functions/_shared/requisites.ts';
 
 export type { Course, Meeting, Places, Section, Term } from '../../supabase/functions/_shared/schedule.ts';
+export type { ReqFile, ReqMap, Requisites } from '../../supabase/functions/_shared/requisites.ts';
+export { requisitesOf } from '../../supabase/functions/_shared/requisites.ts';
 
 export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const LIVE = SUPABASE_URL ? `${SUPABASE_URL}/storage/v1/object/public/kestly` : null;
@@ -41,6 +44,36 @@ export type LoadedTerm = Term & { fetchedAt?: string };
 export const loadTerm = (id: string, revalidate = false) => getJson<LoadedTerm>(`term-${id}.json`, revalidate && 'revalidate');
 
 export const loadPlaces = (id: string, fresh = false) => getJson<PlacesFile>(`places-${id}.json`, fresh);
+
+/** Prerequisites and registration priorities; only the live term has them. */
+export const loadReqs = (id: string, revalidate = false) => getJson<ReqFile>(`reqs-${id}.json`, revalidate && 'revalidate');
+
+/**
+ * Requirements of a term: loaded with it, then asked again every few minutes
+ * (an unchanged file costs a 304). missing: this term has none.
+ */
+export const useReqs = (termId: string | undefined) => {
+    const [state, setState] = React.useState<{ termId?: string, file?: ReqFile, live: boolean, missing: boolean }>({ live: false, missing: false });
+    const load = React.useCallback(async (revalidate: boolean) => {
+        if (!termId) return;
+        try {
+            const { data, live } = await loadReqs(termId, revalidate);
+            setState((s) => (s.termId === termId && s.file?.changedAt === data.changedAt && s.live === live ? s : { termId, file: data, live, missing: false }));
+        } catch {
+            setState((s) => (s.termId === termId && s.file ? s : { termId, live: false, missing: true }));
+        }
+    }, [termId]);
+    React.useEffect(() => {
+        setState({ termId, live: false, missing: false });
+        load(false);
+        const tick = () => { if (document.visibilityState === 'visible') load(true); };
+        const id = window.setInterval(tick, 5 * 60_000);
+        document.addEventListener('visibilitychange', tick);
+        return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', tick); };
+    }, [load, termId]);
+    const current = state.termId === termId ? state : { live: false, missing: false, file: undefined };
+    return { ...current, reload: React.useCallback(() => load(true), [load]) };
+};
 
 const HIDDEN_MS = 60 * 60_000;
 // The server reads the registrar at the top of every minute and is done within

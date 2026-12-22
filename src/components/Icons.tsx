@@ -16,3 +16,18 @@ export const AddRing: React.FC<{ added: boolean, size?: number }> = ({ added, si
         {added ? <path className="ring-mark" d="M7.5 12.4l3 3 6-6.4" /> : <path className="ring-mark" d="M12 7v10M7 12h10" />}
     </Svg>
 );
+
+/** The letter P drawn as strokes: a stem and a bowl. */
+const P_SMALL = 'M4 10V2.25h2.6a2.15 2.15 0 0 1 0 4.3H4';
+const P_RING = 'M9.5 17V7h3.4a2.75 2.75 0 0 1 0 5.5H9.5';
+
+/** Square-button glyph, the size of Cross. */
+export const PGlyph: React.FC<{ size?: number }> = ({ size }) => <Svg size={size}><path d={P_SMALL} /></Svg>;
+
+/** Circle with a P, drawn like AddRing. */
+export const PRing: React.FC<{ size?: number }> = ({ size = 24 }) => (
+    <Svg size={size} box={24} className="ring">
+        <circle className="ring-circle" cx="12" cy="12" r="11.25" />
+        <path className="ring-mark" d={P_RING} />
+    </Svg>
+);
