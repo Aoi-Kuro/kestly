@@ -38,7 +38,7 @@ import {
 } from '../_shared/schedule.ts';
 import type { Places, Term } from '../_shared/schedule.ts';
 import { retryAfterMs, THROTTLE_STATUSES, throttleWaitMs } from '../_shared/backoff.ts';
-import { cadenceAt, claimGapMs, GAPS, pileAt, registrarTime } from '../_shared/cadence.ts';
+import { cadenceAt, claimGapMs, GAPS, maxDownloads, registrarTime } from '../_shared/cadence.ts';
 import { parseRequisitePages, readPdfPages, registrarReqUrl, REQ_LEVELS } from '../_shared/requisites.ts';
 import type { ReqMap } from '../_shared/requisites.ts';
 
@@ -74,15 +74,12 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // a warm worker also takes new requests, late in its life. At 13:00 on
 // 2026-12-22 the opening's call came to a worker booted at 12:59:01; its
 // download (the registrar took ~100 s then) was stopped at 13:01:31 unsaved.
+// Cron calls therefore go round the sync-lane-NN copies of this function (see
+// laneAt): each call gets a fresh worker. A download starts only with at least
+// MIN_LEFT of the worker's life ahead (always so on a fresh one).
 const BOOTED = Date.now();
 const WORKER_LIFE = 150_000;
-/** Recent downloads' length (the slowest of the last few), to know if one still fits in this worker. */
-const recentDownloadMs = async (termId: string) => {
-    const { data } = await sb.from('place_checks').select('started_at, finished_at')
-        .eq('term_id', termId).eq('ok', true).order('id', { ascending: false }).limit(4);
-    const ms = (data ?? []).map((c) => Date.parse(c.finished_at) - Date.parse(c.started_at)).filter((x) => x > 0);
-    return ms.length ? Math.min(120_000, Math.max(...ms)) : 20_000;
-};
+const MIN_LEFT = 100_000;
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 interface TermRow {
@@ -203,27 +200,23 @@ const syncTerm = async (row: TermRow, force: boolean, deadline: number, backfill
         return { term: row.id, skipped: `${cadence}: fetched ${Math.round((now - lastFetched) / 1000)} s ago` };
     }
 
-    // Not enough life left in this worker for a download as slow as the last
-    // ones: leave it to the next call (claiming nothing), rather than be stopped
-    // halfway with nothing saved.
-    if (!force) {
-        const left = deadline - Date.now();
-        // Right after an opening the registrar is slowest (70-100 s a file on
-        // 2026-12-22) before any slow download has finished to show it.
-        const floor = !backfill && pileAt(now, opens) > 1 ? 90_000 : 30_000;
-        const need = backfill ? 30_000 : Math.max(floor, (left < 130_000 ? await recentDownloadMs(row.id) : 0) + 10_000);
-        if (left < need) return { term: row.id, skipped: `worker has ${Math.round(left / 1000)} s left, a download needs about ${Math.round(need / 1000)} s` };
+    // Not enough of this worker's life left for a slow download: leave it to
+    // the next call (claiming nothing) rather than be stopped halfway.
+    if (!force && deadline - Date.now() < (backfill ? 30_000 : MIN_LEFT)) {
+        return { term: row.id, skipped: `worker has ${Math.round((deadline - Date.now()) / 1000)} s left` };
     }
 
-    // First 2 minutes after an opening: one of up to 7 slots, at least 10 s apart.
-    const pile = !force && !backfill ? pileAt(now, opens) : 1;
+    // The live term: one of several download slots, so a download still waiting
+    // on a slow registrar never holds back the next one that is due.
+    const live = !force && !backfill;
     let slot: number | null = null;
-    if (pile > 1) {
+    if (live) {
+        const max = maxDownloads(cadence);
         const { data, error } = await sb.rpc('claim_term_slot', {
-            p_id: row.id, p_gap: `${claimGapMs(GAPS.burst) / 1000} seconds`, p_lease: LEASE, p_max: pile,
+            p_id: row.id, p_gap: onHour ? '5 seconds' : `${wantGap / 1000} seconds`, p_lease: LEASE, p_max: max,
         });
         if (error) throw error;
-        if (data === null || data === undefined) return { term: row.id, skipped: `${pile} downloads running, or one started under 10 s ago` };
+        if (data === null || data === undefined) return { term: row.id, skipped: `${max} downloads running, or one started under ${Math.round(wantGap / 1000)} s ago` };
         slot = Number(data);
     }
 
@@ -234,13 +227,8 @@ const syncTerm = async (row: TermRow, force: boolean, deadline: number, backfill
         if (error) throw error;
         return data === true;
     };
-    let claimed = slot !== null || await claim();
-    // On the hour, a download started before XX:00 holds pre-registration
-    // numbers: wait for it to finish (up to a minute), then check again.
-    for (let i = 0; onHour && !claimed && i < 12 && deadline - Date.now() > 60_000; i++) {
-        await sleep(5_000);
-        claimed = await claim();
-    }
+    // Force and past terms: the single-download lease.
+    const claimed = slot !== null || await claim();
     if (!claimed) return { term: row.id, skipped: 'another run has it' };
 
     const startedAt = new Date().toISOString();

@@ -455,7 +455,7 @@ const CourseSheet: React.FC<SheetProps> = ({ row, tl, now, anchors, settings, on
 
             <div key={view} className="view-swap">
             {view === 'table' ? <NowTable rows={drawn.map((d) => d.s)} total={total} tl={tl} /> : (<>
-            <SectionChart lines={drawn} base={base} opens={tl.opens} now={now} focus={hoverKey ?? focus}
+            <SectionChart lines={drawn} base={base} viewKey={`${range}|${type}`} opens={tl.opens} now={now} focus={hoverKey ?? focus}
                 line={settings.line} points={settings.points} metric={settings.metric} anchors={anchors} />
 
             <div className="legend">

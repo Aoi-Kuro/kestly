@@ -138,6 +138,8 @@ interface ChartProps {
     lines: Drawn[];
     /** The chosen range (ALL, P1...); dragging zooms inside it, a double click comes back. */
     base: TimeScale;
+    /** Changes when another range or type is chosen: only then does a zoom reset (not on an update). */
+    viewKey: string;
     opens: Opening[];
     /** The latest download: lines end here. */
     now: number;
@@ -154,7 +156,7 @@ const METRIC_LABEL: Record<Metric, string> = {
     avail: 'Seats free in each section over time, as a share of its first capacity',
 };
 
-export const SectionChart: React.FC<ChartProps> = ({ lines, base, opens, now, focus, line, points, metric, anchors }) => {
+export const SectionChart: React.FC<ChartProps> = ({ lines, base, viewKey, opens, now, focus, line, points, metric, anchors }) => {
     const box = React.useRef<HTMLDivElement>(null);
     const [width, setWidth] = React.useState(720);
     const [hover, setHover] = React.useState<number | null>(null);
@@ -171,12 +173,13 @@ export const SectionChart: React.FC<ChartProps> = ({ lines, base, opens, now, fo
         setWidth(el.clientWidth);
         return () => ro.disconnect();
     }, []);
-    React.useEffect(() => setView(null), [base]);
+    // The zoom is kept as times, so an update (which rebuilds the axis) leaves it where it was.
+    React.useEffect(() => setView(null), [viewKey]);
 
     const narrow = width < 560;
     const H = narrow ? 260 : 340;
     const w = width - M.l - (narrow ? 34 : M.r), h = H - M.t - M.b;
-    const scale = React.useMemo(() => (view ? subScale(base, view[0], view[1]) : base), [base, view]);
+    const scale = React.useMemo(() => (view ? subScale(base, Math.max(0, base.x(view[0])), Math.min(1, base.x(view[1]))) : base), [base, view]);
     const X = (t: number) => M.l + scale.x(t) * w;
     const fine = scale.to - scale.from - [...scale.gaps, ...scale.cuts].reduce((n, [a, b]) => n + (scale.t(b) - scale.t(a)), 0) < 3 * 3600_000;
     const last = Math.min(now, scale.to);
@@ -262,8 +265,7 @@ export const SectionChart: React.FC<ChartProps> = ({ lines, base, opens, now, fo
     const faded = (key: string) => focus !== null && focus !== key;
     const zoomTo = (a: number, b: number) => {
         const [u0, u1] = [Math.min(a, b), Math.max(a, b)].map((px) => (px - M.l) / w);
-        const [v0, v1] = view ?? [0, 1];
-        setView([v0 + u0 * (v1 - v0), v0 + u1 * (v1 - v0)]);
+        setView([scale.t(u0), scale.t(u1)]);
     };
 
     const clip = React.useId().replace(/[^a-zA-Z0-9]/g, '');

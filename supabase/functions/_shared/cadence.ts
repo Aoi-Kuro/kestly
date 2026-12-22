@@ -37,19 +37,24 @@ export const cadenceAt = (now: number, opens: readonly number[]): Cadence => {
 };
 
 /**
- * The first 2 minutes after an opening, when the registrar is slowest. Starts
- * stay at least 10 s apart (15 s burst calls), so 8 can start in them and up
- * to PILE_MAX run at once.
+ * How many downloads of the live term may run at once. A new one starts when
+ * one is due (the cadence) even if earlier ones are still waiting on a slow
+ * registrar, so the record has no gaps: right after an opening a file took up
+ * to 117 s on 2026-12-22, while one was due every 15 s. When the registrar is
+ * quick they never overlap.
  */
-export const PILE_FOR = 2 * MINUTE;
 export const PILE_MAX = 7;
+export const maxDownloads = (cadence: Cadence) => (cadence === 'burst' ? PILE_MAX : 3);
 
 /**
- * How many downloads may run at once at `now`: PILE_MAX in the first 2 minutes
- * after an opening (one slow file must not hold the term for all of it; the
- * 09:00 file of 2026-12-22 took 73 s), otherwise 1.
+ * Cron calls go round LANES copies of the sync function, one per 15-second
+ * slot, so a lane is called every 3 minutes: longer than a worker lives (150 s
+ * from its boot), so every call starts a fresh worker with its whole time for
+ * a slow download. (A warm worker takes new calls late in its life: on
+ * 2026-12-22 such calls were cut off with the registrar still answering.)
  */
-export const pileAt = (now: number, opens: readonly number[]) => (opens.some((t) => now >= t && now < t + PILE_FOR) ? PILE_MAX : 1);
+export const LANES = 12;
+export const laneAt = (now: number) => (Math.floor(now / (15 * SECOND)) % LANES) + 1;
 
 /**
  * The gap a new download needs since the last one started. A little shorter

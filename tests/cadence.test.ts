@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cadenceAt, claimGapMs, GAPS, registrarTime, pileAt, PILE_MAX } from '../supabase/functions/_shared/cadence';
+import { cadenceAt, claimGapMs, GAPS, laneAt, LANES, maxDownloads, registrarTime, PILE_MAX } from '../supabase/functions/_shared/cadence';
 import { daysScale, quietCuts } from '../src/tide/scale';
 
 const almaty = (s: string) => Date.parse(`${s.replace(' ', 'T')}+05:00`);
@@ -82,16 +82,20 @@ describe('quietCuts (Tide axis)', () => {
     });
 });
 
-describe('pileAt: downloads at once', () => {
-    const open = Date.parse('2026-12-22T09:00:00+05:00');
-    it('allows 7 in the first 2 minutes after an opening', () => {
+describe('downloads at once, and lanes', () => {
+    it('up to 7 during a burst, 3 otherwise', () => {
         expect(PILE_MAX).toBe(7);
-        expect(pileAt(open, [open])).toBe(7);
-        expect(pileAt(open + 119_000, [open])).toBe(7);
+        expect(maxDownloads('burst')).toBe(7);
+        expect(maxDownloads('active')).toBe(3);
+        expect(maxDownloads('night')).toBe(3);
     });
-    it('one before the opening and from the third minute on', () => {
-        expect(pileAt(open - 1, [open])).toBe(1);
-        expect(pileAt(open + 120_000, [open])).toBe(1);
-        expect(pileAt(open + 30_000, [])).toBe(1);
+    it('a lane per 15 s, each called again only after a worker has died (150 s)', () => {
+        const t = Date.UTC(2026, 11, 23, 4, 0, 0);
+        const lanes = Array.from({ length: LANES }, (_, i) => laneAt(t + i * 15_000));
+        expect(new Set(lanes).size).toBe(LANES);
+        expect(laneAt(t + LANES * 15_000)).toBe(laneAt(t));
+        expect(LANES * 15_000).toBeGreaterThan(150_000);
+        expect(Math.min(...lanes)).toBe(1);
+        expect(Math.max(...lanes)).toBe(LANES);
     });
 });
