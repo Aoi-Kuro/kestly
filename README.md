@@ -8,6 +8,7 @@ Course schedule builder for Nazarbayev University. It uses the registrar's newes
 
 - **Planner:** search courses by code or title, filter by level, pick one section per type (lecture, lab, recitation…) on a weekly grid. Hovering a section in the picker previews it on the grid; clashes and unpicked types are flagged; credits and weekly hours are totalled.
 - **Live seats:** enrolled / capacity for every section, refreshed every minute.
+- **Accessibility:** high contrast, and palettes for red-, green- and blue-blind vision, for the whole site and the PDF (Settings > General).
 - **Change notices:** if a course in your plan changes teacher, time, room, capacity or sections, a notice lists what changed. A change must persist across two readings a minute apart before it is shown.
 - **Export:** PDF (A4, colour or black and white with hatching, white or black page, portrait or landscape), calendar file (.ics, with a shortcut to Google Calendar import), plain text.
 - **Registration map:** registration rounds and deadlines on a timeline, per year of study.
@@ -25,7 +26,7 @@ Supabase pg_cron ── every minute ──> Edge Function `sync`
 Static site (Vite + React) ────────┘ reads those files; falls back to public/data
 ```
 
-- **Sync:** the function reads the registrar every minute while seat numbers move, every 3 minutes after an hour without changes, and always at 10 seconds past each hour (registration rounds open on the hour). It keeps the last good data if the registrar fails or returns a truncated file. New terms are picked up from the [course schedules page](https://registrar.nu.edu.kz/course-schedules) within an hour; past terms are downloaded once and then stay frozen.
+- **Sync:** the function reads the registrar every 15 seconds for 5 minutes after a registration opening, every minute for the rest of that hour, otherwise every 5 minutes (10 at night). It always reads at 10 seconds past each hour (registration rounds open on the hour) and, in the day, 60 and 30 seconds before it. When registration closes (the add deadline) it stops, after one last read right then and another right after the withdrawal deadline. It keeps the last good data if the registrar fails or returns a truncated file. New terms are picked up from the [course schedules page](https://registrar.nu.edu.kz/course-schedules) within an hour; past terms are downloaded once and then stay frozen.
 - **Security:** only the cron job can run the function: it sends a shared secret header, kept in Supabase Vault. The site sets a strict Content Security Policy (`public/_headers`).
 - **Site:** polls the seat-number file every minute while the tab is visible and hourly when it isn't, and revalidates the schedule file every 5 minutes (a 304 when nothing changed). Plans are saved in `localStorage`, per term.
 

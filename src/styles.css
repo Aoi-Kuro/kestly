@@ -1,3 +1,6 @@
+@import './vision.css';
+@import './contrast.css';
+
 /* Kestly: black and white. Neutral greys, no brand hue; colour only where it means something. */
 :root {
   --bg: #0c0c0c;
@@ -230,10 +233,10 @@ html.vt-nav .app { animation: none; }
 .mine-item:hover, .mine-item.is-active { background: var(--surface); }
 .mine-item.is-leaving { animation: leave .2s var(--ease-io) forwards; pointer-events: none; }
 @keyframes leave { to { opacity: 0; transform: translateX(-12px); } }
-.mine-item.is-active { box-shadow: inset 2px 0 0 hsl(var(--hue) 80% 60%); }
+.mine-item.is-active { box-shadow: inset 2px 0 0 var(--k, hsl(var(--hue) 80% 60%)); }
 .mine-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 9px 4px 9px 10px; border: 0; background: transparent; text-align: left; }
 .mine-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.swatch { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; background: hsl(var(--hue) 75% 58%); }
+.swatch { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; background: var(--k, hsl(var(--hue) 75% 58%)); }
 .tag { display: inline-flex; align-items: center; justify-content: center; min-height: 18px; font-size: 11px; line-height: 1; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; white-space: nowrap; }
 .tag-bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: color-mix(in srgb, var(--bad) 10%, transparent); }
 .icon-btn { width: 22px; height: 22px; margin-right: 8px; padding: 0; flex-shrink: 0; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--faint); opacity: 0; transition: opacity .15s, color .15s, background-color .15s; }
@@ -362,7 +365,7 @@ html.vt-nav .app { animation: none; }
 .cal-now::before { content: ''; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
 
 .block {
-  --c: hsl(var(--hue) 75% 60%);
+  --c: var(--k, hsl(var(--hue) 75% 60%));
   position: absolute; z-index: 2;
   /* column + wrap: a line that doesn't fit moves to a hidden second column
      instead of being cut in half */
@@ -399,10 +402,10 @@ html.vt-nav .app { animation: none; }
 .cal-off-cell:last-child { border-right: 1px solid var(--line); }
 .cal-off .block { position: relative; width: 100%; height: 100%; }
 
-/* course colour slots */
+/* course colour slots (--k: set instead by vision.css for colour blindness and high contrast) */
 .c0 { --hue: var(--h0); } .c1 { --hue: var(--h1); } .c2 { --hue: var(--h2); } .c3 { --hue: var(--h3); }
 .c4 { --hue: var(--h4); } .c5 { --hue: var(--h5); } .c6 { --hue: var(--h6); } .c7 { --hue: var(--h7); }
-.mine-item .swatch { background: hsl(var(--hue) 75% 58%); }
+.mine-item .swatch { background: var(--k, hsl(var(--hue) 75% 58%)); }
 
 /* ── small screens ───────────────────────────────────── */
 /* Wide screens: the page itself never scrolls. Header and sidebar stay put;
@@ -614,7 +617,7 @@ html.theme-vt, html.theme-vt *, html.theme-vt *::before, html.theme-vt *::after 
   font-size: 11.5px; font-variant-numeric: tabular-nums; font-weight: 600;
 }
 .chg-st:empty { visibility: hidden; }
-.chg-st.is-yours { background: hsl(var(--hue) 75% 58%); border-color: transparent; color: #0c0c0c; }
+.chg-st.is-yours { background: var(--k, hsl(var(--hue) 75% 58%)); border-color: transparent; color: #0c0c0c; }
 .chg-kind { color: var(--muted); }
 .chg-value { min-width: 0; overflow-wrap: anywhere; }
 .chg-value s { color: var(--muted); text-decoration-color: color-mix(in srgb, var(--muted) 70%, transparent); }

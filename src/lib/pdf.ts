@@ -1,6 +1,8 @@
 // A one-page A4 (portrait) PDF of the week, written by hand: vector shapes and
 // the standard Helvetica fonts, so nothing has to be embedded or downloaded.
 
+import { paletteOf, type Look } from './look';
+
 export interface PdfBlock { abbr: string, st: string, color: number, day: string, start: number, end: number, room: string, conflict?: boolean, lane: number, lanes: number }
 export interface PdfCourse { abbr: string, ects: number, color: number, sections: string }
 export interface PdfOptions { colored: boolean, dark: boolean, landscape: boolean, legend: boolean }
@@ -45,6 +47,7 @@ const hsl = (h: number, s: number, l: number): RGB => {
     return [f(0), f(8), f(4)];
 };
 const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] * t + b[0] * (1 - t), a[1] * t + b[1] * (1 - t), a[2] * t + b[2] * (1 - t)];
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as RGB;
 const grey = (v: number): RGB => [v, v, v];
 const n = (v: number) => (Math.round(v * 100) / 100).toString();
 
@@ -54,26 +57,30 @@ const DAYS: [string, string][] = [['M', 'Monday'], ['T', 'Tuesday'], ['W', 'Wedn
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 const cleanRoom = (r: string) => r.replace(/\s*-\s*cap:\s*\d+/gi, '').trim();
 
-export function toPdf(title: string, blocks: PdfBlock[], courses: PdfCourse[], o: PdfOptions): Uint8Array {
+export function toPdf(title: string, blocks: PdfBlock[], courses: PdfCourse[], o: PdfOptions, look: Look = { vision: null, high: false }): Uint8Array {
     const [W, H] = o.landscape ? [A4[1], A4[0]] : A4;
-    const bg: RGB = o.dark ? grey(0.047) : grey(1);
-    const ink: RGB = o.dark ? grey(0.925) : grey(0.067);
-    const muted: RGB = o.dark ? grey(0.6) : grey(0.4);
-    const rule: RGB = o.dark ? grey(0.17) : grey(0.88);
-    const red: RGB = o.dark ? [0.97, 0.44, 0.44] : [0.86, 0.15, 0.15];
+    // High contrast: pure black and white, as on the site.
+    const high = look.high;
+    const bg: RGB = o.dark ? grey(high ? 0 : 0.047) : grey(1);
+    const ink: RGB = o.dark ? grey(high ? 1 : 0.925) : grey(high ? 0 : 0.067);
+    const muted: RGB = high ? (o.dark ? grey(0.88) : grey(0.16)) : look.vision && o.colored ? (o.dark ? grey(0.78) : grey(0.28)) : o.dark ? grey(0.6) : grey(0.4);
+    const rule: RGB = high ? (o.dark ? grey(0.45) : grey(0.55)) : o.dark ? grey(0.17) : grey(0.88);
+    // Colour blindness, high contrast: the site's own colours for them, with stronger tints.
+    const vp = paletteOf(look, o.dark);
+    const red: RGB = vp ? rgb(vp.seats[2]) : o.dark ? [0.97, 0.44, 0.44] : [0.86, 0.15, 0.15];
 
     // Course colours: hue in colour mode. In black and white the first four
     // courses get plain shades, starting from the page colour (white, then light
     // to mid grey; on a black page the other way round), kept light enough for
     // the text; only courses 5-8 get a faint hatch on the page shade.
     const order = [...new Set(courses.map((c) => c.color))];
-    const accent = (color: number): RGB => o.colored ? hsl(HUES[color % 8], 75, o.dark ? 60 : 50)
+    const accent = (color: number): RGB => o.colored ? (vp ? rgb(vp.slots[color % 8]) : hsl(HUES[color % 8], 75, o.dark ? 60 : 50))
         : ink;
     const SHADES = o.dark ? [0.11, 0.19, 0.27, 0.35] : [1, 0.9, 0.8, 0.7];
     const patternOf = (color: number) => Math.max(0, order.indexOf(color)) % 8;
-    const fillOf = (color: number): RGB => o.colored ? mix(hsl(HUES[color % 8], 75, 60), bg, o.dark ? 0.22 : 0.18)
+    const fillOf = (color: number): RGB => o.colored ? (vp ? mix(rgb(vp.slots[color % 8]), bg, 0.28) : mix(hsl(HUES[color % 8], 75, 60), bg, o.dark ? 0.22 : 0.18))
         : grey(SHADES[patternOf(color)] ?? SHADES[0]);
-    const outline: RGB = o.dark ? grey(0.42) : grey(0.62);
+    const outline: RGB = high ? ink : o.dark ? grey(0.42) : grey(0.62);
     const hatchInk: RGB = o.dark ? grey(0.4) : grey(0.66);
 
     let s = '';
@@ -119,6 +126,12 @@ export function toPdf(title: string, blocks: PdfBlock[], courses: PdfCourse[], o
         s += 'S\nQ\n';
     };
 
+    const stripes = (c: RGB, x: number, y: number, w: number, h: number) => {
+        s += 'q\n'; rrect(x, y, w, h, 4, 'W n'); stroke(c); s += '3 w 0 J\n';
+        for (let t = -h; t < w + h; t += 9) s += `${n(x + t)} ${n(H - y - h)} m ${n(x + t + h)} ${n(H - y)} l `;
+        s += 'S\nQ\n';
+    };
+
     // Page background.
     fill(bg); s += `0 0 ${n(W)} ${n(H)} re f\n`;
 
@@ -161,10 +174,13 @@ export function toPdf(title: string, blocks: PdfBlock[], courses: PdfCourse[], o
         const bh = (b.end - b.start) / 60 * hourH - 2;
         fill(fillOf(b.color)); rrect(bx, by, bw, bh, 4, 'f');
         hatch(patternOf(b.color), bx, by, bw, bh, 4);
+        // A clash is striped too, as on the site: its outline alone could pass for a course colour.
+        if (vp && b.conflict) stripes(mix(red, fillOf(b.color), 0.25), bx, by, bw, bh);
         // B&W: a thin outline, so a white block still shows on a white page.
         if (!o.colored) { stroke(outline); s += '0.5 w\n'; rrect(bx, by, bw, bh, 4, 'S'); }
+        else if (high) { stroke(accent(b.color)); s += '0.8 w\n'; rrect(bx, by, bw, bh, 4, 'S'); }
         fill(accent(b.color)); rrect(bx, by, 2.6, bh, 1.3, 'f');
-        if (b.conflict) { stroke(red); s += '1 w\n'; rrect(bx, by, bw, bh, 4, 'S'); }
+        if (b.conflict) { stroke(red); s += vp ? '1.8 w\n' : '1 w\n'; rrect(bx, by, bw, bh, 4, 'S'); }
         const tx = bx + 6, tw = bw - 9;
         let ty = by + 10;
         const room = cleanRoom(b.room);

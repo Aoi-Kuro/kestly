@@ -4,6 +4,7 @@ import React from 'react';
 
 import type { CraftSettings, FullSections, Saturday } from '../lib/craftSettings';
 import { Row, Section, Seg, SettingsPanel, Switch } from './SettingsPanel';
+import { LookRows } from './LookRows';
 
 interface Props {
     settings: CraftSettings;
@@ -55,6 +56,7 @@ export const CraftSettingsMenu: React.FC<Props> = ({ settings: st, set, reset, r
             <Row label="Reduce motion">
                 <Switch label="Reduce motion" on={reduceMotion} onChange={setReduceMotion} />
             </Row>
+            <LookRows />
         </Section>
     </SettingsPanel>
 );

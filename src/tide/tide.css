@@ -207,6 +207,8 @@ html.tide-page { overflow-y: scroll; scrollbar-gutter: stable; }
 
 /* Lines morph when their style or axis changes (browsers that can animate a path). */
 .chart.is-morph .sline path, .spark.is-morph path { transition: d .55s var(--ease-io); }
+.spark.is-morph .spark-full { transition: transform .55s var(--ease-io); }
+.spark-cap { animation: set-fade .4s ease both; }
 .chart.is-morph .sline circle { transition: cx .55s var(--ease-io), cy .55s var(--ease-io); }
 .chart.is-morph .end-label { transition: transform .55s var(--ease-io), opacity .2s; }
 .chart .y-ticks { animation: set-fade .4s ease both; }

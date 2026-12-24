@@ -13,10 +13,14 @@
 // _shared/cadence.ts); every download is logged in place_checks, and every
 // change in place_changes, with the time the registrar generated the file.
 //
+// When a term's registration closes (terms.registration_closes) its downloads
+// stop, except one last right then and one right after withdrawal ends.
+//
 // Cron calls get an answer at once; the run itself goes on in the background.
 //
 // Registration opens at XX:00:00, so the run that starts on the hour waits
-// until XX:00:10 and always checks. The registrar may be slow or failing then:
+// until XX:00:10 and always checks. In the day there are also checks at
+// XX:59:00 and XX:59:30: people drop courses right before an opening. The registrar may be slow or failing then:
 // a download may take up to 2 minutes, only one runs at a time (a lease in the
 // database; in the first 2 minutes after an opening up to 7, started at least
 // 10 s apart, and a download is saved only if its file is newer than the saved
@@ -38,7 +42,7 @@ import {
 } from '../_shared/schedule.ts';
 import type { Places, Term } from '../_shared/schedule.ts';
 import { retryAfterMs, THROTTLE_STATUSES, throttleWaitMs } from '../_shared/backoff.ts';
-import { cadenceAt, claimGapMs, GAPS, maxDownloads, registrarTime } from '../_shared/cadence.ts';
+import { cadenceAt, claimGapMs, closedCheck, fixedCheckAt, GAPS, LAST_FOR, maxDownloads, registrarTime } from '../_shared/cadence.ts';
 import { parseRequisitePages, readPdfPages, registrarReqUrl, REQ_LEVELS } from '../_shared/requisites.ts';
 import type { ReqMap } from '../_shared/requisites.ts';
 
@@ -61,7 +65,6 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DISCOVER_GAP = 60 * MINUTE;
 const BACKFILL_RETRY = 24 * 60 * MINUTE; // a past term that failed is retried daily
-const HOUR_CHECK_AT = 10_000;   // on-the-hour check, 10 s after XX:00:00
 const FETCH_TIMEOUT = 135_000;  // the registrar may take minutes; a run can't wait longer
 const LEASE = '150 seconds';    // covers a whole run (the platform stops runs at 150 s)
 const PAGE_TIMEOUT = 20_000;    // the term list is not urgent
@@ -92,6 +95,10 @@ interface TermRow {
     last_changed: string | null;
     sections: number | null;
     error_since: string | null;
+    /** When the registrar made the saved numbers. */
+    places_generated_at: string | null;
+    registration_closes: string | null;
+    withdrawal_ends: string | null;
 }
 
 const sha256 = async (s: string) => Array.from(
@@ -189,14 +196,19 @@ const discover = async (force: boolean) => {
 
 // deadline: when this run must be done (the platform stops it at 150 s).
 // opens: when registration windows open (epoch ms), for the live term's cadence.
-const syncTerm = async (row: TermRow, force: boolean, deadline: number, backfill = false, onHour = false, opens: number[] = []) => {
+const syncTerm = async (row: TermRow, force: boolean, deadline: number, backfill = false, fixed = false, opens: number[] = []) => {
     const now = Date.now();
     const lastFetched = row.last_fetched ? Date.parse(row.last_fetched) : 0;
 
+    // Registration over: only the last downloads (a term no longer live gets just those too).
+    const time = (s: string | null) => (s ? Date.parse(s) : null);
+    const state = force || backfill ? 'open' : closedCheck(now, time(row.registration_closes), time(row.withdrawal_ends), time(row.places_generated_at));
+    if (state === 'closed' || (state === 'open' && !row.active && !force && !backfill)) return { term: row.id, skipped: 'registration closed' };
+
     const cadence = cadenceAt(now, opens);
     // While the registrar is failing, retry at least every minute.
-    const wantGap = claimGapMs(row.error_since ? Math.min(GAPS[cadence], MINUTE) : GAPS[cadence]);
-    if (!force && !backfill && !onHour && now - lastFetched < wantGap) {
+    const wantGap = claimGapMs(row.error_since || state === 'last' ? Math.min(GAPS[cadence], MINUTE) : GAPS[cadence]);
+    if (!force && !backfill && !fixed && now - lastFetched < wantGap) {
         return { term: row.id, skipped: `${cadence}: fetched ${Math.round((now - lastFetched) / 1000)} s ago` };
     }
 
@@ -213,7 +225,7 @@ const syncTerm = async (row: TermRow, force: boolean, deadline: number, backfill
     if (live) {
         const max = maxDownloads(cadence);
         const { data, error } = await sb.rpc('claim_term_slot', {
-            p_id: row.id, p_gap: onHour ? '5 seconds' : `${wantGap / 1000} seconds`, p_lease: LEASE, p_max: max,
+            p_id: row.id, p_gap: fixed ? '5 seconds' : `${wantGap / 1000} seconds`, p_lease: LEASE, p_max: max,
         });
         if (error) throw error;
         if (data === null || data === undefined) return { term: row.id, skipped: `${max} downloads running, or one started under ${Math.round(wantGap / 1000)} s ago` };
@@ -221,7 +233,7 @@ const syncTerm = async (row: TermRow, force: boolean, deadline: number, backfill
     }
 
     // Take the term for this download: skips if another download is still running.
-    const gap = force ? '0 seconds' : backfill ? '24 hours' : onHour ? '5 seconds' : `${wantGap / 1000} seconds`;
+    const gap = force ? '0 seconds' : backfill ? '24 hours' : fixed ? '5 seconds' : `${wantGap / 1000} seconds`;
     const claim = async () => {
         const { data, error } = await sb.rpc('claim_term', { p_id: row.id, p_gap: gap, p_lease: LEASE });
         if (error) throw error;
@@ -481,7 +493,7 @@ Deno.serve(async (req) => {
     }
     // Skipping the throttle (manual runs) needs the same secret, checked above.
     const force = new URL(req.url).searchParams.get('force') === '1';
-    // The 15-second job (body {"burst": true}) is never the on-the-hour check.
+    // The 15-second job (body {"burst": true}) is never the on-the-hour check, only the one at XX:59:30.
     const body = await req.json().catch(() => ({})) as { burst?: boolean };
     const started = new Date();
 
@@ -508,12 +520,12 @@ const run = async (force: boolean, burst: boolean, started: Date): Promise<Recor
         return { ok: true, paused: new Date(pause.until).toISOString() };
     }
 
-    // The run started by cron at XX:00 waits until XX:00:10, then always checks.
+    // A run for a fixed check (XX:59:00, XX:59:30, XX:00:10) waits for its moment, then always checks.
     // 145 s from the request, but never past this worker's own end.
     const deadline = Math.min(started.getTime() + 145_000, BOOTED + WORKER_LIFE - 5_000);
-    const intoHour = started.getUTCMinutes() * MINUTE + started.getUTCSeconds() * 1000 + started.getUTCMilliseconds();
-    const onHour = !burst && started.getUTCMinutes() === 0 && intoHour < 40_000;
-    if (onHour && intoHour < HOUR_CHECK_AT) await sleep(HOUR_CHECK_AT - intoHour);
+    const checkAt = fixedCheckAt(started.getTime(), burst);
+    const fixed = checkAt !== null;
+    if (fixed && Date.now() < checkAt) await sleep(checkAt - Date.now());
 
     try {
         // Registration openings near now set how often the live term is downloaded.
@@ -525,11 +537,11 @@ const run = async (force: boolean, burst: boolean, started: Date): Promise<Recor
         // Within an hour of an opening the registrar is busiest: only seat numbers then.
         const rush = ['burst', 'active'].includes(cadenceAt(Date.now(), opens));
 
-        // New terms can wait an hour, and never come before the seat check: not on
-        // the hour, nor near an opening (at 13:00:18 on 2026-12-22 reading the term
+        // New terms can wait an hour, and never come before the seat check: not at
+        // a fixed check, nor near an opening (at 13:00:18 on 2026-12-22 reading the term
         // list held the first burst download back 16 s).
         let discovered: Awaited<ReturnType<typeof discover>> = null;
-        if (!onHour && (!rush || force)) {
+        if (!fixed && (!rush || force)) {
             try {
                 discovered = await discover(force);
             } catch (e) {
@@ -539,10 +551,15 @@ const run = async (force: boolean, burst: boolean, started: Date): Promise<Recor
         const { data: terms, error } = await sb.from('terms').select('*').eq('active', true);
         if (error) throw error;
 
+        // A term whose withdrawal just ended, if a newer one is live by then.
+        const { data: ending, error: endingError } = await sb.from('terms').select('*').eq('active', false).not('data_hash', 'is', null)
+            .lte('withdrawal_ends', new Date().toISOString()).gte('withdrawal_ends', new Date(Date.now() - LAST_FOR).toISOString());
+        if (endingError) console.error('reading the terms ending withdrawal failed', endingError);
+
         const results: Record<string, unknown>[] = [];
-        for (const row of (terms ?? []) as TermRow[]) {
+        for (const row of [...(terms ?? []), ...(ending ?? [])] as TermRow[]) {
             try {
-                results.push(await syncTerm(row, force, deadline, false, onHour, opens));
+                results.push(await syncTerm(row, force, deadline, false, fixed, opens));
             } catch (e) {
                 console.error(`sync ${row.id} failed`, e);
                 results.push({ term: row.id, error: message(e) });
@@ -552,7 +569,7 @@ const run = async (force: boolean, burst: boolean, started: Date): Promise<Recor
         // Past terms: download each once, one per run, only when this run parsed
         // nothing else (keeps every run within the CPU limit).
         let backfill: Record<string, unknown> | null = null;
-        if (!onHour && !rush && results.every((r) => 'skipped' in r)) {
+        if (!fixed && !rush && results.every((r) => 'skipped' in r)) {
             const retry = new Date(Date.now() - BACKFILL_RETRY).toISOString();
             const { data: past } = await sb.from('terms').select('*')
                 .eq('active', false).is('data_hash', null)
@@ -571,7 +588,7 @@ const run = async (force: boolean, burst: boolean, started: Date): Promise<Recor
         // Requirements: only in a run that parsed nothing else (CPU limit).
         let requisites: Record<string, unknown> | null = null;
         const live = (terms ?? [])[0] as TermRow | undefined;
-        if (!onHour && !rush && live && results.every((r) => 'skipped' in r) && (!backfill || 'skipped' in backfill)) {
+        if (!fixed && !rush && live && results.every((r) => 'skipped' in r) && (!backfill || 'skipped' in backfill)) {
             try {
                 requisites = await syncRequisites(live.id, deadline);
             } catch (e) {
@@ -593,7 +610,7 @@ const run = async (force: boolean, burst: boolean, started: Date): Promise<Recor
         // Which term is live may have changed; the site shows past terms as final.
         if (discovered) await publishIndex();
 
-        return { ok: true, onHour, discovered: discovered?.map((t) => t.id) ?? null, results, backfill, requisites };
+        return { ok: true, fixed, discovered: discovered?.map((t) => t.id) ?? null, results, backfill, requisites };
     } catch (e) {
         console.error(e);
         return { ok: false, error: 'internal error' };

@@ -17,6 +17,7 @@ import { ThemeButton } from './components/ThemeButton';
 import { download, toIcs, toText } from './lib/export';
 import { toPdf } from './lib/pdf';
 import type { PdfOptions } from './lib/pdf';
+import { useLook } from './lib/look';
 import { PdfPanel } from './components/PdfPanel';
 import { LiveDot } from './components/LiveDot';
 import { Menu } from './components/Menu';
@@ -63,6 +64,7 @@ export const App: React.FC = () => {
     const [reqAbbr, setReqAbbr] = React.useState<string | null>(null);
     const closeReq = React.useCallback(() => setReqAbbr(null), []);
     const { theme, toggle: toggleTheme } = useTheme();
+    const look = useLook();
     const { settings, set: setSetting, reset: resetSettings, reduceMotion, setReduceMotion } = useCraftSettings();
     const compact = settings.fit;
     // Previews off: a preview already showing goes too.
@@ -294,7 +296,7 @@ export const App: React.FC = () => {
             const mine = chosen.filter((x) => x.c.abbr === p.abbr);
             return mine.length ? [{ abbr: p.abbr, ects: mine[0].c.ects, color: p.color, sections: mine.map((x) => x.s.st).join(', ') }] : [];
         });
-        download(`kestly-${fileName}.pdf`, toPdf(`${term.name} timetable`, pdfBlocks, courses, opts), 'application/pdf');
+        download(`kestly-${fileName}.pdf`, toPdf(`${term.name} timetable`, pdfBlocks, courses, opts, look), 'application/pdf');
     };
 
     // Compact: hours sized from the room actually free in the scrolling area
@@ -343,7 +345,7 @@ export const App: React.FC = () => {
                 <div className="spacer" />
                 {/* Auto-update on: the status dot folds away with the Update button. */}
                 <div className={`update-wrap ${settings.auto ? 'is-hidden' : ''}`} aria-hidden={settings.auto}>
-                    <div className="update-fold"><LiveDot file={places.file} live={places.live} past={isPast} /></div>
+                    <div className="update-fold"><LiveDot file={places.file} live={places.live} past={isPast} termId={termId} /></div>
                 </div>
                 {/* Auto-update on: the button folds away (seat numbers come by themselves). */}
                 <div className={`update-wrap ${settings.auto ? 'is-hidden' : ''}`} aria-hidden={settings.auto}>

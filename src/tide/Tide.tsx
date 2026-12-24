@@ -12,7 +12,7 @@ import { PageNav } from '../components/PageNav';
 import { loadTerm, useReqs } from '../lib/data';
 import type { Course, ReqFile, Section, Term } from '../lib/data';
 import { sectionWhen } from '../lib/plan';
-import { dayKey } from '../lib/keydates';
+import { dayKey, placesMoving } from '../lib/keydates';
 import { useTheme } from '../lib/theme';
 import { lineStyle, SectionChart, Spark, Swatch } from './Chart';
 import type { Drawn } from './Chart';
@@ -291,14 +291,14 @@ export const Tide: React.FC = () => {
         let timer = 0;
         const tick = () => {
             const p = autoPeriod(hist.tl, Date.now());
-            if (document.visibilityState === 'visible' && Date.now() - lastUpdate.current > p - 3000) void update();
+            if (placesMoving(TERM, Date.now()) && document.visibilityState === 'visible' && Date.now() - lastUpdate.current > p - 3000) void update();
             timer = window.setTimeout(tick, p);
         };
         timer = window.setTimeout(tick, autoPeriod(hist.tl, Date.now()));
         // Back on the page after a while: catch up at once.
         const onVisible = () => {
             const p = autoPeriod(hist.tl, Date.now());
-            if (document.visibilityState === 'visible' && Date.now() - lastUpdate.current > p) void update();
+            if (placesMoving(TERM, Date.now()) && document.visibilityState === 'visible' && Date.now() - lastUpdate.current > p) void update();
         };
         document.addEventListener('visibilitychange', onVisible);
         return () => { window.clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible); };

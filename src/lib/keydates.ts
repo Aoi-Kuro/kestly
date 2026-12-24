@@ -112,6 +112,19 @@ const DATES: Record<string, KeyDates> = {
 
 export const keyDatesFor = (termId: string | undefined) => (termId ? DATES[termId] : undefined);
 
+/** The server's last download right after a deadline has this long to arrive. */
+export const LAST_READ_MS = 10 * 60_000;
+
+/**
+ * Whether new seat numbers can still come: until registration closes (the add
+ * deadline), then once more right after withdrawal ends. The server downloads
+ * by the same dates (terms.registration_closes, withdrawal_ends).
+ */
+export const placesMoving = (termId: string | undefined, t: number) => {
+    const k = keyDatesFor(termId);
+    return !k || t < k.addDeadline + LAST_READ_MS || (t >= k.withdrawEnd && t < k.withdrawEnd + LAST_READ_MS);
+};
+
 export type Phase = 'before' | 'plan' | 'priority' | 'open' | 'extra' | 'withdraw' | 'term' | 'done';
 
 export const PHASE_NAME: Record<Phase, string> = {

@@ -1,9 +1,11 @@
 // Monitor's settings, kept in this browser (localStorage) and followed by other
-// open tabs. "Reduce motion" is the whole site's (lib/motion.ts).
+// open tabs. "Reduce motion", "High contrast" and "Color
+// blindness" are the whole site's (lib/motion.ts, lib/look.ts).
 
 import React from 'react';
 
 import { useReduceMotion } from '../lib/motion';
+import { resetLook, useLook } from '../lib/look';
 
 /** Steps: each download's numbers held until the next. Smooth / Straight: a
  *  change spread over the time since the download before it. */
@@ -57,6 +59,7 @@ export { motionOK } from '../lib/motion';
 export const useTideSettings = () => {
     const [settings, setState] = React.useState<TideSettings>(read);
     const { reduceMotion, setReduceMotion } = useReduceMotion();
+    useLook(); // follows a change made in another open tab
 
     React.useEffect(() => {
         const onStorage = (e: StorageEvent) => { if (e.key === KEY || e.key === null) setState(read()); };
@@ -72,11 +75,12 @@ export const useTideSettings = () => {
         });
     }, []);
 
-    /** Monitor's settings as at first (Reduce motion included); the Builder plan is untouched. */
+    /** Monitor's settings as at first (those of the whole site included); the Builder plan is untouched. */
     const reset = React.useCallback(() => {
         try { localStorage.removeItem(KEY); localStorage.removeItem(LAST_VIEW_KEY); } catch { /* private mode */ }
         setState(DEFAULTS);
         setReduceMotion(false);
+        resetLook();
     }, [setReduceMotion]);
 
     return { settings, set, reset, reduceMotion, setReduceMotion };

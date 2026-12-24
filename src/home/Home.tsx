@@ -6,6 +6,7 @@ import React from 'react';
 import { Logo } from '../components/Logo';
 import { ThemeButton } from '../components/ThemeButton';
 import { useTheme } from '../lib/theme';
+import { useLook } from '../lib/look';
 
 /** The wall of courses (an easter egg): its own file, fetched only when first shown. */
 const Wall = React.lazy(() => import('./Wall'));
@@ -49,6 +50,7 @@ const GitHubMark = () => (
 
 export const Home: React.FC = () => {
     const { theme, toggle } = useTheme();
+    useLook(); // follows a change made in another open tab
     const wall = useIdleWall();
     return (
         <div className="app home">

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { cadenceAt, claimGapMs, GAPS, laneAt, LANES, maxDownloads, registrarTime, PILE_MAX } from '../supabase/functions/_shared/cadence';
+import { cadenceAt, claimGapMs, closedCheck, fixedCheckAt, GAPS, laneAt, LANES, maxDownloads, registrarTime, PILE_MAX } from '../supabase/functions/_shared/cadence';
+import { placesMoving } from '../src/lib/keydates';
 import { daysScale, quietCuts } from '../src/tide/scale';
 
 const almaty = (s: string) => Date.parse(`${s.replace(' ', 'T')}+05:00`);
@@ -28,6 +29,55 @@ describe('cadenceAt', () => {
     });
     it('lets an opening win over the night', () => {
         expect(cadenceAt(almaty('2026-12-22 23:01:00'), [almaty('2026-12-22 23:00:00')])).toBe('burst');
+    });
+});
+
+describe('fixedCheckAt', () => {
+    const at = (s: string, burst = false) => fixedCheckAt(almaty(`2026-12-22 ${s}`), burst);
+    it('is 10 s past every hour, for the minute job only', () => {
+        expect(at('09:00:01')).toBe(almaty('2026-12-22 09:00:10'));
+        expect(at('03:00:01')).toBe(almaty('2026-12-22 03:00:10'));
+        expect(at('09:00:11', true)).toBeNull();
+        expect(at('09:01:00')).toBeNull();
+    });
+    it('is 60 and 30 s before each daytime hour', () => {
+        expect(at('08:59:01')).toBe(almaty('2026-12-22 08:59:00'));
+        expect(at('08:59:14', true)).toBe(almaty('2026-12-22 08:59:30'));
+        expect(at('07:59:01')).toBe(almaty('2026-12-22 07:59:00'));
+        expect(at('08:58:59')).toBeNull();
+        expect(at('08:58:59', true)).toBeNull();
+    });
+    it('leaves the night alone', () => {
+        expect(at('21:59:01')).toBeNull();
+        expect(at('02:59:14', true)).toBeNull();
+        expect(at('06:59:01')).toBeNull();
+    });
+});
+
+describe('after registration closes', () => {
+    const closes = almaty('2027-01-22 17:30:00'), ends = almaty('2027-03-10 17:30:00');
+    const at = (now: string, saved: string | null) => closedCheck(almaty(now), closes, ends, saved === null ? null : almaty(saved));
+    it('downloads as usual until the add deadline', () => {
+        expect(at('2027-01-22 17:29:59', '2027-01-22 17:25:00')).toBe('open');
+        expect(closedCheck(almaty('2030-01-01 00:00:00'), null, null, null)).toBe('open');
+    });
+    it('once more right after it, until numbers from after it are saved', () => {
+        expect(at('2027-01-22 17:30:00', '2027-01-22 17:29:30')).toBe('last');
+        expect(at('2027-01-22 17:34:00', '2027-01-22 17:29:30')).toBe('last');
+        expect(at('2027-01-22 17:34:00', '2027-01-22 17:30:02')).toBe('closed');
+        expect(at('2027-03-10 17:29:59', '2027-01-22 17:30:02')).toBe('closed');
+    });
+    it('and once after withdrawal ends', () => {
+        expect(at('2027-03-10 17:30:01', '2027-01-22 17:30:02')).toBe('last');
+        expect(at('2027-03-10 17:31:00', '2027-03-10 17:30:02')).toBe('closed');
+    });
+    it('gives up on a last download after two days', () => {
+        expect(at('2027-01-24 17:31:00', '2027-01-22 17:29:30')).toBe('closed');
+    });
+    it('the site stops asking at the same dates', () => {
+        const moving = (s: string) => placesMoving('826', almaty(s));
+        expect([moving('2027-01-22 17:35:00'), moving('2027-01-22 17:41:00'), moving('2027-03-10 17:31:00'), moving('2027-03-10 17:41:00')]).toEqual([true, false, true, false]);
+        expect(placesMoving('999', almaty('2027-06-01 00:00:00'))).toBe(true);
     });
 });
 

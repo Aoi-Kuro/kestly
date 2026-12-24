@@ -87,7 +87,7 @@ html.vt-nav .home-logo .logo-rays { animation: rays-breathe 5s ease-in-out 1.4s 
 .wall-row:nth-child(even) { animation-direction: alternate-reverse; }
 .wall-card {
   flex-shrink: 0; min-width: 170px; max-width: 250px; display: flex; align-items: center; gap: 10px; padding: 0 16px 0 12px;
-  border-radius: 9px; background: rgba(150, 150, 150, .14); box-shadow: inset 2px 0 0 hsl(var(--hue) 75% 58%);
+  border-radius: 9px; background: rgba(150, 150, 150, .14); box-shadow: inset 2px 0 0 var(--k, hsl(var(--hue) 75% 58%));
   /* Card by card: in at its own moment (--d), out at another (--o), from wherever it is. */
   opacity: 0; transition: opacity .3s ease var(--o);
 }

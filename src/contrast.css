@@ -1,0 +1,100 @@
+/* High contrast (settings, whole site). Text at least 7:1 on what is behind it,
+   lines and marks at least 3:1; nothing told only by a faint tint or by fading.
+   The palettes are HIGH_PALETTES in lib/look.ts. After vision.css: these win. */
+:root[data-contrast="high"] {
+  --bg: #000000; --surface: #0d0d0d; --raised: #1a1a1a;
+  --line: rgba(255, 255, 255, .42); --line-strong: rgba(255, 255, 255, .78);
+  --text: #ffffff; --muted: #d6d6d6; --faint: #bdbdbd;
+  --accent: #ffffff; --accent-ink: #000000;
+  --night: rgba(255, 255, 255, .09);
+  --ok: #40bd96; --warn: #fcdd5b; --bad: #fa7f91; --sun: #fcdd5b;
+  --s1: #b956ec; --s2: #bffd29; --s3: #04a322; --s4: #f63656; --s5: #42dde1; --s6: #038bbf; --s7: #feabea; --s8: #e5a323;
+}
+:root[data-contrast="high"][data-theme="light"] {
+  --bg: #ffffff; --surface: #ffffff; --raised: #ffffff;
+  --line: rgba(0, 0, 0, .48); --line-strong: rgba(0, 0, 0, .8);
+  --text: #000000; --muted: #333333; --faint: #4a4a4a;
+  --accent: #000000; --accent-ink: #ffffff;
+  --night: rgba(0, 0, 0, .08);
+  --ok: #085023; --warn: #7d4b05; --bad: #630321; --sun: #7d4b05;
+  --s1: #d91875; --s2: #083818; --s3: #0d7cb6; --s4: #1e0fb0; --s5: #008719; --s6: #620054; --s7: #8a30cc; --s8: #884c1f;
+}
+:root[data-contrast="high"][data-vision="protan"] {
+  --ok: #46acfc; --warn: #eae641; --bad: #fb8087; --sun: #eae641;
+  --s1: #09bf2a; --s2: #a45ffd; --s3: #f53567; --s4: #bffd29; --s5: #3792b5; --s6: #91dbd2; --s7: #a97e0a; --s8: #fa9ff2;
+}
+:root[data-contrast="high"][data-vision="protan"][data-theme="light"] {
+  --ok: #0f3bb7; --warn: #7d4b05; --bad: #551302; --sun: #7d4b05;
+  --s1: #924be8; --s2: #1f3507; --s3: #008719; --s4: #1e0fb0; --s5: #620054; --s6: #884c1f; --s7: #ce0f7d; --s8: #2a7da6;
+}
+:root[data-contrast="high"][data-vision="deutan"] {
+  --ok: #05b2f3; --warn: #eae641; --bad: #fa8565; --sun: #eae641;
+  --s1: #fb5c99; --s2: #fce841; --s3: #24f7e6; --s4: #0e919c; --s5: #b47819; --s6: #a6b2f7; --s7: #5cd01f; --s8: #af5bf5;
+}
+:root[data-contrast="high"][data-vision="deutan"][data-theme="light"] {
+  --ok: #0f3bb7; --warn: #7d4b05; --bad: #551302; --sun: #7d4b05;
+  --s1: #7b55f4; --s2: #243401; --s3: #747c03; --s4: #d02291; --s5: #211bb7; --s6: #8a3025; --s7: #4a0b50; --s8: #206079;
+}
+:root[data-contrast="high"][data-vision="tritan"] {
+  --ok: #3dd3ea; --warn: #aeab18; --bad: #fb817c; --sun: #aeab18;
+  --s1: #fe3e5b; --s2: #43fee2; --s3: #6a73fb; --s4: #fec4e0; --s5: #a4c019; --s6: #f56bed; --s7: #15b7d6; --s8: #a27f52;
+}
+:root[data-contrast="high"][data-vision="tritan"][data-theme="light"] {
+  --ok: #045d35; --warn: #804810; --bad: #620329; --sun: #804810;
+  --s1: #d51d83; --s2: #180b96; --s3: #316bfd; --s4: #8b7122; --s5: #53033f; --s6: #8009af; --s7: #265f7b; --s8: #9c0b02;
+}
+
+/* Focus, and what the pointer or keyboard is on: an outline, not a tint. */
+:root[data-contrast="high"] :focus-visible { outline-width: 3px; }
+:root[data-contrast="high"] .search input::placeholder { color: var(--muted); opacity: 1; }
+:root[data-contrast="high"] .search input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+:root[data-contrast="high"] :is(.result:hover, .result-item:hover .result, .mine-item:hover, .select-option.is-active, .menu-item:hover:not(:disabled), .menu-item:focus-visible) { box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+:root[data-contrast="high"] :is(.select-option.is-active, .menu-item:hover:not(:disabled), .menu-item:focus-visible) { background: transparent; }
+:root[data-contrast="high"] .mine-item.is-active { box-shadow: inset 4px 0 0 var(--k), inset 0 0 0 1.5px var(--line-strong); }
+:root[data-contrast="high"] :is(.btn, .chip, .home-btn, .set-btn, .legend-item):hover { border-color: var(--text); }
+:root[data-contrast="high"] .icon-btn { opacity: 1; color: var(--muted); }
+:root[data-contrast="high"] .icon-btn-info:hover { color: var(--text); }
+:root[data-contrast="high"] .icon-btn:not(.icon-btn-info):hover { color: var(--bad); }
+:root[data-contrast="high"] :is(.fit-btn.is-on, .filter-pill) { border-color: var(--accent); }
+:root[data-contrast="high"] :is(.clear-btn:hover:not(:disabled), .clear-btn.is-confirm) { border-color: var(--bad); }
+:root[data-contrast="high"] .set-btn.is-danger { color: var(--accent-ink); }
+
+/* Coloured labels: the colour as an outline, no tint behind the text. */
+:root[data-contrast="high"] :is(.seats-open, .seats-tight, .seats-full, .seats-none, .clash-tag, .req-grade, .req-op, .banner, .tag-bad, .req-group.is-and > li > .req-op) { background: transparent; box-shadow: inset 0 0 0 1.25px currentColor; }
+:root[data-contrast="high"] .tag-bad { border-color: transparent; }
+:root[data-contrast="high"] .opt.has-clash .opt-line { color: var(--bad); }
+:root[data-contrast="high"] .clash-dot { box-shadow: none; }
+
+/* Nothing faded away. */
+:root[data-contrast="high"] :is(.btn, .menu-item):disabled { opacity: .7; }
+:root[data-contrast="high"] .update-btn:disabled { opacity: 1; }
+:root[data-contrast="high"] .opt.is-full { opacity: .75; }
+:root[data-contrast="high"] :is(.block-st, .ring-circle, .metro-now, .lane-now, .home-arrow, .filter-pill svg, .sline .cap-line, .snap-mark) { opacity: 1; }
+:root[data-contrast="high"] .metro-todo .metro-seg { opacity: .55; }
+:root[data-contrast="high"] .sline.is-faded, :root[data-contrast="high"] .snap-mark.is-faded { opacity: .35; }
+:root[data-contrast="high"] .end-label.is-faded { opacity: .6; }
+:root[data-contrast="high"] .modal-backdrop { background: rgba(0, 0, 0, .78); }
+
+/* Blocks, cards and legend boxes: full-strength outlines. */
+:root[data-contrast="high"] .block { border-color: var(--c); }
+:root[data-contrast="high"] .block.is-conflict { border-color: var(--bad); }
+:root[data-contrast="high"] .block-meta { color: var(--text); }
+:root[data-contrast="high"] :is(.card, .legend-item[class*="fill-"]) { border-color: var(--fullness, var(--line-strong)); }
+:root[data-contrast="high"] .spark-area { fill: color-mix(in srgb, var(--fullness, var(--text)) 24%, transparent); }
+:root[data-contrast="high"] .chart .zoom-sel { fill: color-mix(in srgb, var(--text) 24%, transparent); }
+:root[data-contrast="high"] .now-table .meter { box-shadow: 0 0 0 1px var(--line-strong); }
+:root[data-contrast="high"] .credits { box-shadow: inset 0 0 0 1px var(--line); }
+
+/* Registration map. */
+:root[data-contrast="high"] .metro-phase { border-top-color: var(--pc); color: var(--text); }
+:root[data-contrast="high"] .lane-bar { color: var(--text); background: none; box-shadow: inset 0 0 0 1.25px var(--line-strong); }
+:root[data-contrast="high"] .lane-bar.is-on { color: var(--accent-ink); }
+:root[data-contrast="high"] .lane-bar::before { background: var(--accent); }
+:root[data-contrast="high"] .chg-value s { text-decoration-color: currentColor; }
+
+/* The line under the current page: its orange is too light on white. */
+:root[data-contrast="high"] .page-line { background: var(--text); height: 3px; }
+/* Course wall on the home page (decoration): fainter, so the words over it stay clear. */
+:root[data-contrast="high"] .wall { opacity: .12; }
+
+@media (max-width: 560px) { :root[data-contrast="high"] .set-scrim { background: rgba(0, 0, 0, .78); } }

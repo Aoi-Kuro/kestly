@@ -4,6 +4,7 @@ import React from 'react';
 
 import type { Places, Term } from '../../supabase/functions/_shared/schedule.ts';
 import type { ReqFile } from '../../supabase/functions/_shared/requisites.ts';
+import { placesMoving } from './keydates';
 
 export type { Course, Meeting, Places, Section, Term } from '../../supabase/functions/_shared/schedule.ts';
 export type { ReqFile, ReqMap, Requisites } from '../../supabase/functions/_shared/requisites.ts';
@@ -110,6 +111,7 @@ export const usePlaces = (termId: string | undefined, auto = true) => {
     React.useEffect(() => {
         if (!auto) return;
         const tick = () => {
+            if (!placesMoving(termId, Date.now())) return; // registration closed
             const visible = document.visibilityState === 'visible';
             if (visible || Date.now() - lastFetch.current >= HIDDEN_MS) refresh(true);
         };
@@ -117,7 +119,7 @@ export const usePlaces = (termId: string | undefined, auto = true) => {
         const wait = ((POLL_AT_SECOND - new Date().getSeconds() + 60) % 60 || 60) * 1000;
         const first = window.setTimeout(() => { tick(); interval = window.setInterval(tick, 60_000); }, wait);
         return () => { window.clearTimeout(first); window.clearInterval(interval); };
-    }, [refresh, auto]);
+    }, [refresh, auto, termId]);
 
     return { ...state, refresh };
 };

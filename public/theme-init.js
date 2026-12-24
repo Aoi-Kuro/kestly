@@ -9,6 +9,12 @@ try {
 try {
     if (localStorage.getItem('kestly.motion') === 'reduce') document.documentElement.classList.add('reduce-motion');
 } catch (e) {}
+// "Color blindness" and "High contrast" in the settings: for the whole site too (lib/look.ts).
+try {
+    var v = localStorage.getItem('kestly.vision');
+    if (v === 'protan' || v === 'deutan' || v === 'tritan') document.documentElement.dataset.vision = v;
+    if (localStorage.getItem('kestly.contrast') === 'high') document.documentElement.dataset.contrast = 'high';
+} catch (e) {}
 // A page reached from another Kestly page through the page crossfade
 // (@view-transition in styles.css) skips its own entrance animation.
 addEventListener('pagereveal', function (e) {

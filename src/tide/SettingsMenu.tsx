@@ -3,6 +3,7 @@
 import React from 'react';
 
 import { Row, Section, Seg, SettingsPanel, Switch } from '../components/SettingsPanel';
+import { LookRows } from '../components/LookRows';
 import type { CourseFilter, LineMode, Metric, OpenView, TideSettings } from './settings';
 
 interface Props {
@@ -84,6 +85,7 @@ export const SettingsMenu: React.FC<Props> = ({ settings: st, set, reduceMotion,
             <Row label="Reduce motion">
                 <Switch label="Reduce motion" on={reduceMotion} onChange={setReduceMotion} />
             </Row>
+            <LookRows />
         </Section>
     </SettingsPanel>
 );

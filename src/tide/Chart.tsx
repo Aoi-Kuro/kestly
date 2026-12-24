@@ -40,17 +40,20 @@ const useReveal = (now: number, endOf: (t: number) => number) => {
     return rect;
 };
 
-/** Briefly true after any of `deps` change: paths morph only then (not while resizing). */
-const useMorph = (deps: unknown[]) => {
+/**
+ * Briefly true from the moment `key` changes: paths morph only then (not while
+ * resizing). It turns on in the same render that draws the new shapes: turned on
+ * after it, the browser may already have shown them, and they jump.
+ */
+const useMorph = (key: string) => {
+    const [was, setWas] = React.useState(key);
     const [on, setOn] = React.useState(false);
-    const first = React.useRef(true);
+    if (was !== key) { setWas(key); setOn(true); }
     React.useEffect(() => {
-        if (first.current) { first.current = false; return; }
-        setOn(true);
+        if (!on) return;
         const t = window.setTimeout(() => setOn(false), 650);
         return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, deps);
+    }, [on, key]);
     return on;
 };
 
@@ -99,11 +102,11 @@ export const Spark: React.FC<SparkProps> = ({ course, scale: full, now, line, me
     const capMoved = caps.some((p) => Math.abs(p[1] - 1) > .005);
     const clip = React.useId().replace(/[^a-zA-Z0-9]/g, '');
     const reveal = useReveal(now, (t) => Math.min(1, scale.x(t)) * W + 2);
-    const morph = useMorph([line, metric]);
+    const morph = useMorph(`${line}|${metric}`);
     return (
         <svg className={`spark ${morph ? 'is-morph' : ''}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
             <defs><clipPath id={clip}><rect ref={reveal} className="reveal" x={-4} y={-4} width={W + 8} height={H + 8} /></clipPath></defs>
-            <line className="spark-full" x1={0} x2={W} y1={y(1)} y2={y(1)} />
+            <line className="spark-full" x1={0} x2={W} y1={0} y2={0} style={{ transform: `translateY(${y(1).toFixed(1)}px)` }} />
             <g clipPath={`url(#${clip})`}>
                 {capMoved && <path className="spark-cap" d={linePath(px(caps), 'steps')} />}
                 {runs.map((r, i) => {
@@ -252,6 +255,8 @@ export const SectionChart: React.FC<ChartProps> = ({ lines, base, viewKey, opens
         const limit = i === ends.length - 1 ? floor : ends[i + 1].y - 13;
         if (ends[i].y > limit) ends[i].y = limit;
     }
+    // Drawn in a fixed order: an element moved among its siblings loses its glide.
+    ends.sort((a, b) => a.key.localeCompare(b.key));
 
     // Data points: the measured numbers at each download, thinned where they crowd.
     const pts = usePresence(points);
@@ -272,7 +277,7 @@ export const SectionChart: React.FC<ChartProps> = ({ lines, base, viewKey, opens
 
     const clip = React.useId().replace(/[^a-zA-Z0-9]/g, '');
     const reveal = useReveal(now, (t) => X(Math.min(t, scale.to)) + 8);
-    const morph = useMorph([line, metric]);
+    const morph = useMorph(`${line}|${metric}`);
 
     return (
         <div className={`chart ${morph ? 'is-morph' : ''}`} ref={box}>
@@ -370,7 +375,7 @@ export const SectionChart: React.FC<ChartProps> = ({ lines, base, viewKey, opens
                         );
                     })}
                     {pts.mounted && (
-                        <g className={`snap-marks ${pts.leaving ? 'is-leaving' : ''}`}>
+                        <g key={metric} className={`snap-marks ${pts.leaving ? 'is-leaving' : ''}`}>
                             {marks.map((m) => (
                                 <path key={m.key} className={`snap-mark ${faded(m.key) ? 'is-faded' : ''}`} d={m.d} style={{ '--c': m.style.color } as React.CSSProperties} />
                             ))}

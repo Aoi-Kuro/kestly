@@ -37,7 +37,9 @@ export interface Anchors {
 /**
  * The series as runs of [time, value] points up to `now` (a removed section
  * ends a run). Two points per change: the old value where the change starts,
- * the new one where it was seen.
+ * the new one where it was seen. Also for a change this metric doesn't show (more
+ * seats leave "% full" as it was), so both metrics have the same points and a
+ * line can morph from one to the other.
  */
 export const seriesPoints = (s: SectionSeries, now: number, mode: LineMode, metric: Metric, anchors: Anchors): Pt[][] => {
     const runs: Pt[][] = [];
@@ -55,7 +57,7 @@ export const seriesPoints = (s: SectionSeries, now: number, mode: LineMode, metr
         const v = metricOf({ enr: c.enr, cap: c.cap }, s.cap0, metric);
         if (prev === null) {
             run.push([c.t, v]);
-        } else if (v !== prev) {
+        } else {
             let from = c.t;
             if (mode !== 'steps') {
                 // Since the download before it, but not before an opening, nor

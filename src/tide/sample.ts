@@ -5,7 +5,7 @@
 
 import { cadenceAt, GAPS } from '../../supabase/functions/_shared/cadence.ts';
 import type { Course, Term } from '../../supabase/functions/_shared/schedule.ts';
-import { dayKey, keyDatesFor } from '../lib/keydates';
+import { dayKey, keyDatesFor, LAST_READ_MS } from '../lib/keydates';
 import type { Group } from '../lib/keydates';
 import type { Change, CourseSeries, SectionSeries } from './series';
 import { almaty } from './scale';
@@ -47,7 +47,8 @@ export const timelineOf = (termId: string): Timeline | null => {
     const days: string[] = [];
     for (let t = almaty(`${first} 12:00`); t <= k.addDeadline + DAY / 2; t += DAY) days.push(dayKey(t));
     const rounds = k.rounds.map((r) => ({ n: r.n, day: dayKey(Math.min(...Object.values(r.opens).filter((x): x is number => x !== undefined))) }));
-    return { start, end: k.addDeadline, days, rounds, opens };
+    // The last download comes seconds after the deadline: it belongs to the picture.
+    return { start, end: k.addDeadline + LAST_READ_MS, days, rounds, opens };
 };
 
 // Deterministic random numbers, so the sample is the same on every visit.

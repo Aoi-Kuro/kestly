@@ -1,6 +1,7 @@
 import React from 'react';
 
 import type { PlacesFile } from '../lib/data';
+import { placesMoving } from '../lib/keydates';
 
 const ago = (ms: number) => {
     const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
@@ -26,13 +27,15 @@ const useTick = (ms: number) => {
  * sync function); cron timing makes that 3 or 4 minutes in practice. 20 s of
  * leeway while the next reading arrives, so it doesn't blink. Grey otherwise.
  */
-export const LiveDot: React.FC<{ file?: PlacesFile, live: boolean, past: boolean }> = ({ file, live, past }) => {
+export const LiveDot: React.FC<{ file?: PlacesFile, live: boolean, past: boolean, termId?: string }> = ({ file, live, past, termId }) => {
     useTick(5_000);
     const checkedAt = file ? Date.parse(file.checkedAt) : NaN;
     const changedAt = file?.changedAt ? Date.parse(file.changedAt) : NaN;
     const quiet = checkedAt - changedAt > 60 * 60_000;
-    const fresh = !past && live && Date.now() - checkedAt < (quiet ? 4 : 1) * 60_000 + 20_000;
+    const closed = !placesMoving(termId, Date.now());
+    const fresh = !past && !closed && live && Date.now() - checkedAt < (quiet ? 4 : 1) * 60_000 + 20_000;
     const title = past ? 'Final seat numbers'
+        : file && closed ? `Registration is closed: seat numbers read from the registrar ${ago(checkedAt)}`
         : file ? `Seat numbers read from the registrar ${ago(checkedAt)}${Number.isNaN(changedAt) ? '' : `; they last changed ${ago(changedAt)}`}`
             : 'Loading seat numbers';
     return (

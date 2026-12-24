@@ -7,6 +7,9 @@
 //   until an hour after it              every minute
 //   other daytime, 08:00-22:00 Almaty   every 5 minutes
 //   night, 22:00-08:00 Almaty           every 10 minutes
+// On top of that, checks at fixed moments (fixedCheckAt): XX:00:10 every hour,
+// and XX:59:00 and XX:59:30 before each hour from 08:00 to 21:00 Almaty.
+// All of it ends when registration closes (closedCheck).
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -34,6 +37,43 @@ export const cadenceAt = (now: number, opens: readonly number[]): Cadence => {
     if (opens.some((t) => now >= t && now < t + ACTIVE_FOR)) return 'active';
     const h = almatyHour(now);
     return h >= 22 || h < 8 ? 'night' : 'day';
+};
+
+/**
+ * The fixed check a cron call that came at `now` is for: when to download
+ * (epoch ms, maybe already past), or null for an ordinary call. These checks
+ * happen whatever the cadence says.
+ *   XX:00:10  the minute job's call on the hour: registration opens at XX:00:00
+ *   XX:59:00  the minute job's call a minute before a daytime hour
+ *   XX:59:30  the 15-second job's call just before it
+ * The last two show places given up right before an opening, when people drop
+ * one course to register for another.
+ */
+export const fixedCheckAt = (now: number, burst: boolean): number | null => {
+    const hour = Math.floor(now / (60 * MINUTE)) * 60 * MINUTE;
+    const into = now - hour;
+    if (!burst && into < 40 * SECOND) return hour + 10 * SECOND;
+    const next = almatyHour(hour + 60 * MINUTE);
+    if (into < 59 * MINUTE || next < 8 || next >= 22) return null;
+    if (burst) return hour + 59 * MINUTE + 30 * SECOND;
+    return into < 59 * MINUTE + 25 * SECOND ? hour + 59 * MINUTE : null;
+};
+
+/** A last download still not done this long after its deadline is given up. */
+export const LAST_FOR = 48 * 60 * MINUTE;
+
+/**
+ * Whether a term is still downloaded, from its deadlines (epoch ms; null: not
+ * known, never closes) and when the registrar made the saved numbers:
+ *   open     before the add deadline: the cadence above
+ *   last     a deadline (add, then withdrawal) has passed and no numbers from
+ *            after it are saved yet: download now, every minute until one is
+ *   closed   nothing to download
+ */
+export const closedCheck = (now: number, closes: number | null, withdrawalEnds: number | null, savedAt: number | null): 'open' | 'last' | 'closed' => {
+    if (closes === null || now < closes) return 'open';
+    const deadline = withdrawalEnds !== null && now >= withdrawalEnds ? withdrawalEnds : closes;
+    return (savedAt === null || savedAt < deadline) && now < deadline + LAST_FOR ? 'last' : 'closed';
 };
 
 /**

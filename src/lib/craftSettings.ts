@@ -1,9 +1,11 @@
 // Builder's settings, kept in this browser (localStorage) and followed by other
-// open tabs. "Reduce motion" is the whole site's (lib/motion.ts).
+// open tabs. "Reduce motion", "High contrast" and "Color
+// blindness" are the whole site's (lib/motion.ts, lib/look.ts).
 import React from 'react';
 
 import { setClock12 } from './plan';
 import { useReduceMotion } from './motion';
+import { resetLook } from './look';
 
 /** Full sections in the section lists: as any other, faded, or left out. */
 export type FullSections = 'show' | 'dim' | 'hide';
@@ -59,11 +61,12 @@ export const useCraftSettings = () => {
         });
     }, []);
 
-    /** Builder's settings as at first (Reduce motion included); courses and plans stay. */
+    /** Builder's settings as at first (those of the whole site included); courses and plans stay. */
     const reset = React.useCallback(() => {
         try { localStorage.removeItem(KEY); localStorage.removeItem(OLD_FIT_KEY); } catch { /* private mode */ }
         setState(DEFAULTS);
         setReduceMotion(false);
+        resetLook();
     }, [setReduceMotion]);
 
     return { settings, set, reset, reduceMotion, setReduceMotion };

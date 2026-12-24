@@ -60,3 +60,17 @@ describe('drawing', () => {
         expect(linePath(pts, 'steps').match(/C/g)).toHaveLength(3);
     });
 });
+
+describe('morphing between % full and % available', () => {
+    it('gives both the same number of points, also when only the capacity changed', () => {
+        const s = {
+            key: 'X|1L', st: '1L', type: 'L', cap0: 20,
+            changes: [{ t: 10, enr: 5, cap: 20 }, { t: 20, enr: 5, cap: 30 }, { t: 30, enr: 9, cap: 34 }, { t: 40, enr: 12, cap: 34 }],
+        };
+        const anchors = { snaps: [10, 20, 30, 40, 50], opens: [] };
+        for (const mode of ['steps', 'smooth', 'straight'] as const) {
+            const [full, free] = (['pct', 'avail'] as const).map((m) => seriesPoints(s, 50, mode, m, anchors).map((r) => r.length));
+            expect(full).toEqual(free);
+        }
+    });
+});
