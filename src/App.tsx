@@ -5,7 +5,10 @@ import type { Block, OffGridBlock } from './components/Calendar';
 import { AddRing, Cross, PGlyph, PRing } from './components/Icons';
 import { Seats } from './components/Seats';
 import { Select } from './components/Select';
-import { loadTerm, loadTerms, usePlaces, useReqs } from './lib/data';
+import { LoadError } from './components/LoadError';
+import { TermSelect } from './components/TermSelect';
+import { keptTerm, loadTerm, loadTerms, sameTerm, usePlaces, useReqs } from './lib/data';
+import { useTermChoice } from './lib/termChoice';
 import type { Course, LoadedTerm, TermInfo } from './lib/data';
 import {
     nextColor, overlaps, showWhen, typeName, typesOf, usePlan, withPlaces,
@@ -53,6 +56,7 @@ export const App: React.FC = () => {
     const [term, setTerm] = React.useState<LoadedTerm>();
     const [termLive, setTermLive] = React.useState(false);
     const [error, setError] = React.useState<string>();
+    const [retrying, setRetrying] = React.useState(false);
     const [query, setQuery] = React.useState('');
     const [level, setLevel] = React.useState<Level>('all');
     const [activeAbbr, setActiveAbbr] = React.useState<string>();
@@ -82,13 +86,14 @@ export const App: React.FC = () => {
         return () => ro.disconnect();
     }, []);
 
-    // Every visit opens on the newest term; another one can be picked for this visit only.
-    const [pickedTerm, setPickedTerm] = React.useState<string>();
-    const termId = pickedTerm && terms.some((t) => t.id === pickedTerm) ? pickedTerm : terms[0]?.id;
-    const places = usePlaces(termId, settings.auto);
-    const reqs = useReqs(termId);
+    // The newest term, unless another one was picked (the address keeps it).
+    const { termId, pick: pickTerm } = useTermChoice(terms);
+    const wanted = React.useRef(termId);
+    wanted.current = termId;
     // Older snapshots have no "active" flag: treat the newest term as live.
     const isPast = terms.length > 0 && termId !== terms[0].id && terms.find((t) => t.id === termId)?.active !== true;
+    const places = usePlaces(termId, settings.auto && !isPast);
+    const reqs = useReqs(termId, isPast);
 
     React.useEffect(() => {
         loadTerms().then(setTerms).catch((e) => setError(String(e?.message ?? e)));
@@ -96,10 +101,33 @@ export const App: React.FC = () => {
 
     React.useEffect(() => {
         if (!termId) return;
-        setTerm(undefined);
+        // Opened before during this visit: shown at once, then checked for changes.
+        setTerm(keptTerm(termId));
         setTermLive(false);
-        loadTerm(termId).then(({ data, live }) => { setTerm(data); setTermLive(live); }).catch((e) => setError(String(e?.message ?? e)));
+        setError(undefined);
+        let shown = true; // an answer that comes after another term was picked is dropped
+        loadTerm(termId).then(({ data, live }) => {
+            if (!shown) return;
+            setTerm((old) => (old && sameTerm(old, data) ? old : data));
+            setTermLive(live);
+        }).catch((e) => { if (shown) setError(String(e?.message ?? e)); });
+        return () => { shown = false; };
     }, [termId]);
+
+    const retry = React.useCallback(async () => {
+        setRetrying(true);
+        try {
+            if (!terms.length) setTerms(await loadTerms());
+            if (termId) {
+                const { data, live } = await loadTerm(termId, true);
+                if (wanted.current !== termId) { setRetrying(false); return; }
+                setTerm(data);
+                setTermLive(live);
+            }
+            setError(undefined);
+        } catch { /* the message stays */ }
+        setRetrying(false);
+    }, [terms.length, termId]);
 
     // Teachers, times and rooms change too: ask again every few minutes. An
     // unchanged file costs a 304; a changed one replaces the term in place.
@@ -107,16 +135,18 @@ export const App: React.FC = () => {
         if (!termId) return;
         try {
             const { data, live } = await loadTerm(termId, true);
-            setTerm((old) => (old && old.id === data.id && (old.fetchedAt ?? old.generatedAt) === (data.fetchedAt ?? data.generatedAt) ? old : data));
+            if (wanted.current !== termId) return;
+            setTerm((old) => (old && sameTerm(old, data) ? old : data));
             setTermLive(live);
         } catch { /* keep what we have */ }
     }, [termId]);
     React.useEffect(() => {
+        if (isPast) return; // final
         const tick = () => { if (document.visibilityState === 'visible') reloadTerm(); };
         const id = window.setInterval(tick, 5 * 60_000);
         document.addEventListener('visibilitychange', tick);
         return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', tick); };
-    }, [reloadTerm]);
+    }, [reloadTerm, isPast]);
 
     const planned = React.useMemo(() => (termId ? state.terms[termId] ?? [] : []), [state.terms, termId]);
     const courseMap = React.useMemo(() => new Map(term?.courses.map((c) => [c.abbr, c]) ?? []), [term]);
@@ -327,13 +357,6 @@ export const App: React.FC = () => {
 
     const regDates = keyDatesFor(termId);
 
-    // Phones show "Spring ’27" in the closed button so it stays on one line.
-    const termOptions = terms.map((t) => ({
-        value: t.id,
-        label: t.name,
-        short: <><span className="term-long">{t.name}</span><span className="term-short">{t.name.replace(/\s+\d{2}(\d{2})$/, ' ’$1')}</span></>,
-    }));
-
     return (
         <div className="app">
             <header className="top">
@@ -357,22 +380,16 @@ export const App: React.FC = () => {
                         </button>
                     </div>
                 </div>
-                {termOptions.length > 0 && termId && (
-                    <Select
-                        className="term-select"
-                        align="right"
-                        value={termId}
-                        options={termOptions}
-                        onChange={setPickedTerm}
-                        ariaLabel="Semester"
-                    />
-                )}
-                {regDates && (
-                    <button type="button" className="btn" onClick={() => setMapOpen(true)} aria-label="Timeline" title="Registration timeline: what happened, what's next, and when your year registers">
-                        <svg className="icon" viewBox="0 0 24 24" aria-hidden><path d="M3 12h4.5M10.5 12h3M16.5 12h4.5" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><path d="M9 12V6.5h6M15 12v5.5H9" /></svg>
-                        <span className="hide-sm">Timeline</span>
-                    </button>
-                )}
+                {terms.length > 0 && termId && <TermSelect terms={terms} value={termId} onChange={pickTerm} />}
+                {/* Older semesters have no timeline: the button folds away. */}
+                <div className={`update-wrap ${regDates ? '' : 'is-hidden'}`} aria-hidden={!regDates}>
+                    <div className="update-fold">
+                        <button type="button" className="btn" onClick={() => setMapOpen(true)} disabled={!regDates} tabIndex={regDates ? undefined : -1} aria-label="Timeline" title="Registration timeline: what happened, what's next, and when your year registers">
+                            <svg className="icon" viewBox="0 0 24 24" aria-hidden><path d="M3 12h4.5M10.5 12h3M16.5 12h4.5" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><path d="M9 12V6.5h6M15 12v5.5H9" /></svg>
+                            <span className="hide-sm">Timeline</span>
+                        </button>
+                    </div>
+                </div>
                 <CraftSettingsMenu settings={settings} set={setSetting} reset={resetSettings} reduceMotion={reduceMotion} setReduceMotion={setReduceMotion} />
                 <ThemeButton theme={theme} onToggle={toggleTheme} />
             </header>
@@ -553,7 +570,8 @@ export const App: React.FC = () => {
                         ) : null}
                     </div>
 
-                    {error && <div className="banner">Couldn’t load the schedule: {error}</div>}
+                    {/* Goes by itself too, when a later check brings the schedule. */}
+                    <LoadError text={error && (!term || !terms.length) ? 'Couldn’t load the schedule.' : null} busy={retrying} onRetry={retry} />
                     {!term && !error && <div className="loading"><span className="spinner" /> Loading schedule…</div>}
 
                     <div className="cal-wrap" key={termId}>

@@ -7,22 +7,26 @@ import React from 'react';
 import { Cross } from '../components/Icons';
 import { Logo } from '../components/Logo';
 import { ThemeButton } from '../components/ThemeButton';
+import { LoadError } from '../components/LoadError';
 import { Modal } from '../components/Modal';
 import { PageNav } from '../components/PageNav';
-import { loadTerm, useReqs } from '../lib/data';
+import { TermSelect } from '../components/TermSelect';
+import { useReqs } from '../lib/data';
 import type { Course, ReqFile, Section, Term } from '../lib/data';
+import { RECORDED } from '../lib/seatHistory';
+import { hashOf, parseHash, useTermChoice } from '../lib/termChoice';
 import { sectionWhen } from '../lib/plan';
 import { dayKey, placesMoving } from '../lib/keydates';
 import { useTheme } from '../lib/theme';
 import { lineStyle, SectionChart, Spark, Swatch } from './Chart';
 import type { Drawn } from './Chart';
 import type { Anchors } from './lines';
-import { realHistory } from './real';
 import type { RealSource } from './real';
-import { sampleSource } from './sample';
+import { timelineOf } from './sample';
 import type { Timeline } from './sample';
 import { clock, day, daysScale, quietCuts, signed } from './scale';
 import type { TimeScale } from './scale';
+import { useSeats } from './seats';
 import { capChanges, courseAt, stateAt, totalOf, typeName } from './series';
 import type { CourseSeries, SectionSeries } from './series';
 import { lastView, motionOK, rememberView, useTideSettings } from './settings';
@@ -31,7 +35,6 @@ import { ReqBody } from '../components/ReqPanel';
 import type { LineMode, Metric, TideSettings } from './settings';
 import { SettingsMenu } from './SettingsMenu';
 
-const TERM = '826';
 const PAGE = 60;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -106,24 +109,25 @@ const rowOf = (src: Source, c: Course): Row => {
 const subjectOf = (abbr: string) => abbr.split(/[\s/]/)[0];
 
 /** The courses of this term in the Builder plan (same browser, kept in localStorage). */
-const readPlan = (): string[] => {
+const readPlan = (termId: string): string[] => {
     try {
         const s = JSON.parse(localStorage.getItem('kestly.plan') ?? '');
-        return ((s?.terms?.[TERM] ?? []) as { abbr: string }[]).map((c) => c.abbr);
+        return ((s?.terms?.[termId] ?? []) as { abbr: string }[]).map((c) => c.abbr);
     } catch {
         return [];
     }
 };
-const usePlanCourses = () => {
-    const [list, setList] = React.useState(readPlan);
+const usePlanCourses = (termId: string) => {
+    const [list, setList] = React.useState(() => readPlan(termId));
     React.useEffect(() => {
-        const again = () => setList(readPlan());
+        const again = () => setList(readPlan(termId));
+        again();
         const onStorage = (e: StorageEvent) => { if (e.key === 'kestly.plan') again(); };
         window.addEventListener('storage', onStorage);
         // Back from Builder in this tab (the page can be restored from memory).
         window.addEventListener('pageshow', again);
         return () => { window.removeEventListener('storage', onStorage); window.removeEventListener('pageshow', again); };
-    }, []);
+    }, [termId]);
     return list;
 };
 
@@ -176,10 +180,11 @@ const Card: React.FC<CardProps> = React.memo(({ r, i, now, line, metric, anchors
 /**
  * When new data changes which cards are shown or their order, cards glide from
  * where they were and new ones fade in (FLIP). Only near the screen, so a long
- * list costs nothing; typing, filters and paging are left alone (src unchanged).
+ * list costs nothing; typing, filters and paging are left alone (src unchanged),
+ * and another semester's list rises in on its own.
  */
-const useFlip = (box: React.RefObject<HTMLElement | null>, src: unknown, keys: string) => {
-    const last = React.useRef<{ src: unknown, keys: string, pos: Map<string, [number, number]> } | null>(null);
+const useFlip = (box: React.RefObject<HTMLElement | null>, termId: string, src: unknown, keys: string) => {
+    const last = React.useRef<{ termId: string, src: unknown, keys: string, pos: Map<string, [number, number]> } | null>(null);
     React.useEffect(() => {
         const forget = () => { last.current = null; };
         window.addEventListener('resize', forget);
@@ -189,7 +194,7 @@ const useFlip = (box: React.RefObject<HTMLElement | null>, src: unknown, keys: s
         const el = box.current;
         const prev = last.current;
         if (!el) return;
-        if (prev && prev.keys === keys) { prev.src = src; return; }
+        if (prev && prev.termId === termId && prev.keys === keys) { prev.src = src; return; }
         const o = el.getBoundingClientRect();
         const pos = new Map<string, [number, number]>();
         const items = [...el.querySelectorAll<HTMLElement>('[data-k]')];
@@ -197,8 +202,8 @@ const useFlip = (box: React.RefObject<HTMLElement | null>, src: unknown, keys: s
             const r = it.getBoundingClientRect();
             pos.set(it.dataset.k!, [r.left - o.left, r.top - o.top]);
         }
-        last.current = { src, keys, pos };
-        if (!prev || prev.src === src || !prev.keys || !motionOK()) return;
+        last.current = { termId, src, keys, pos };
+        if (!prev || prev.termId !== termId || prev.src === src || !prev.keys || !motionOK()) return;
         const top = -o.top - innerHeight * 0.5, bottom = -o.top + innerHeight * 1.5;
         let fresh = 0;
         for (const it of items) {
@@ -218,7 +223,7 @@ const useFlip = (box: React.RefObject<HTMLElement | null>, src: unknown, keys: s
 
 /** The courses at the top of the list when the page opens: their history loads first. */
 const firstCourses = (term: Term, mine: boolean) => {
-    const plan = new Set(mine ? readPlan() : []);
+    const plan = new Set(mine ? readPlan(term.id) : []);
     return term.courses
         .filter((c) => c.sections.some((x) => x.cap > 0) && (!mine || plan.has(c.abbr)))
         .map((c) => c.abbr)
@@ -236,91 +241,57 @@ const autoPeriod = (tl: Timeline, t: number) => {
 export const Tide: React.FC = () => {
     const { theme, toggle } = useTheme();
     const { settings, set, reset, reduceMotion, setReduceMotion } = useTideSettings();
-    const reqs = useReqs(TERM);
-    const plan = usePlanCourses();
-    const [term, setTerm] = React.useState<Term | null>(null);
-    const [error, setError] = React.useState<string | null>(null);
+    const { termId: chosen, picked, pick } = useTermChoice(SAMPLE ? RECORDED.slice(0, 1) : RECORDED);
+    const termId = chosen!;
+    const reqs = useReqs(termId);
+    const seats = useSeats(termId, SAMPLE, (t) => firstCourses(t, settings.mine));
+    const { term, src, busy, error, update } = seats;
+    const plan = usePlanCourses(seats.termId);
     const [query, setQuery] = React.useState('');
     const [sort, setSort] = React.useState<Sort>('az');
     const [shown, setShown] = React.useState(PAGE);
-    const [open, setOpen] = React.useState<string | null>(() => decodeURIComponent(location.hash.slice(1)) || null);
+    const [open, setOpen] = React.useState<string | null>(() => parseHash(location.hash).course);
     const more = React.useRef<HTMLDivElement>(null);
 
-    const [src, setSrc] = React.useState<Source | null>(null);
-    const [busy, setBusy] = React.useState(false);
-    const busyRef = React.useRef(false);
-    const lastUpdate = React.useRef(0);
-    const hist = React.useMemo(() => (term && !SAMPLE ? realHistory(term) : null), [term]);
-    const mineAtStart = React.useRef(settings.mine);
-    /** The first load: the top of the list first, then the rest. */
-    const begin = React.useCallback(async () => {
-        if (!hist || !term || busyRef.current) return;
-        busyRef.current = true;
-        setBusy(true);
-        try {
-            setSrc(await hist.start(firstCourses(term, mineAtStart.current), setSrc));
-            lastUpdate.current = Date.now();
-            setError(null);
-        } catch (e) {
-            setError(e instanceof Error ? e.message : String(e));
-        } finally {
-            busyRef.current = false;
-            setBusy(false);
-        }
-    }, [hist, term]);
-    const update = React.useCallback(async () => {
-        if (!hist || busyRef.current) return;
-        busyRef.current = true;
-        setBusy(true);
-        try {
-            setSrc(await hist.update());
-            lastUpdate.current = Date.now();
-            setError(null);
-        } catch (e) {
-            setError(e instanceof Error ? e.message : String(e));
-        } finally {
-            busyRef.current = false;
-            setBusy(false);
-        }
-    }, [hist]);
-
     // Auto-update while registration is open, only while the page is seen.
-    const autoOn = settings.auto && !!hist;
+    const autoOn = settings.auto && !SAMPLE;
+    const { lastUpdate } = seats;
     React.useEffect(() => {
-        if (!settings.auto || !hist) return;
+        const tl = timelineOf(termId);
+        if (!autoOn || !tl) return;
         let timer = 0;
         const tick = () => {
-            const p = autoPeriod(hist.tl, Date.now());
-            if (placesMoving(TERM, Date.now()) && document.visibilityState === 'visible' && Date.now() - lastUpdate.current > p - 3000) void update();
+            const p = autoPeriod(tl, Date.now());
+            if (placesMoving(termId, Date.now()) && document.visibilityState === 'visible' && Date.now() - lastUpdate() > p - 3000) void update();
             timer = window.setTimeout(tick, p);
         };
-        timer = window.setTimeout(tick, autoPeriod(hist.tl, Date.now()));
+        timer = window.setTimeout(tick, autoPeriod(tl, Date.now()));
         // Back on the page after a while: catch up at once.
         const onVisible = () => {
-            const p = autoPeriod(hist.tl, Date.now());
-            if (placesMoving(TERM, Date.now()) && document.visibilityState === 'visible' && Date.now() - lastUpdate.current > p) void update();
+            const p = autoPeriod(tl, Date.now());
+            if (placesMoving(termId, Date.now()) && document.visibilityState === 'visible' && Date.now() - lastUpdate() > p) void update();
         };
         document.addEventListener('visibilitychange', onVisible);
         return () => { window.clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible); };
-    }, [settings.auto, hist, update]);
+    }, [autoOn, termId, update, lastUpdate]);
 
-    // A new list (filters, order) rises in, card after card; the rest apply at once.
+    // The list on opening, and each new one (filters, order, semester), rises in, card after card; the rest apply at once.
     const [listKey, setListKey] = React.useState(0);
     const change = React.useCallback((patch: Partial<TideSettings>) => {
         set(patch);
         if ('filter' in patch || 'mine' in patch) { setShown(PAGE); setListKey((k) => k + 1); }
     }, [set]);
 
+    const pickTerm = (id: string) => { if (id !== termId) { setOpen(null); pick(id); } };
+    React.useEffect(() => { setShown(PAGE); window.scrollTo({ top: 0 }); }, [seats.termId]);
     React.useEffect(() => {
-        loadTerm(TERM).then(({ data }) => setTerm(data)).catch((e) => setError(String(e)));
+        history.replaceState(null, '', open || picked ? hashOf(termId, open) : location.pathname + location.search);
+    }, [open, picked, termId]);
+    React.useEffect(() => {
+        const on = () => setOpen(parseHash(location.hash).course);
+        window.addEventListener('hashchange', on);
+        return () => window.removeEventListener('hashchange', on);
     }, []);
-    React.useEffect(() => {
-        if (SAMPLE && term) { const x = sampleSource(term); if (x) setSrc({ ...x, now: x.tl.end }); }
-        else void begin();
-    }, [term, begin]);
-    React.useEffect(() => {
-        history.replaceState(null, '', open ? `#${encodeURIComponent(open)}` : location.pathname);
-    }, [open]);
 
     const rows = React.useMemo(() => (src ? src.courses.map((c) => rowOf(src, c)) : []), [src]);
     const anchors = React.useMemo<Anchors>(() => ({ snaps: src?.snaps ?? [], opens: src ? src.tl.opens.map((o) => o.t) : [] }), [src]);
@@ -357,7 +328,7 @@ export const Tide: React.FC = () => {
 
     const current = open ? rows.find((r) => r.c.abbr === open) : undefined;
     const listBox = React.useRef<HTMLDivElement>(null);
-    useFlip(listBox, src, groups.map((g) => `${g.key}:${g.rows.map((r) => r.c.abbr).join(',')}`).join(';'));
+    useFlip(listBox, seats.termId, src, groups.map((g) => `${g.key}:${g.rows.map((r) => r.c.abbr).join(',')}`).join(';'));
 
     return (
         <div className="app tide">
@@ -374,7 +345,7 @@ export const Tide: React.FC = () => {
                         // Auto-update on: the button folds away (it updates by itself).
                         <div className={`update-wrap ${autoOn ? 'is-hidden' : ''}`} aria-hidden={autoOn}>
                             <div className="update-fold">
-                                <button type="button" className={`btn update-btn ${busy ? 'is-busy' : ''}`} onClick={update} disabled={busy || !hist} tabIndex={autoOn ? -1 : undefined}
+                                <button type="button" className={`btn update-btn ${busy ? 'is-busy' : ''}`} onClick={update} disabled={busy || !term} tabIndex={autoOn ? -1 : undefined}
                                     title={src ? `Registrar data from ${day(src.now)}, ${clock(src.now)}` : undefined}>
                                     <svg className="icon" viewBox="0 0 24 24" aria-hidden><path d="M20 12a8 8 0 1 1-2.34-5.66" /><path d="M20 4v4.5h-4.5" /></svg>
                                     <span className="hide-xs">Update</span>
@@ -383,6 +354,7 @@ export const Tide: React.FC = () => {
                             </div>
                         </div>
                     )}
+                {!SAMPLE && <TermSelect terms={RECORDED} value={termId} onChange={pickTerm} />}
                 <SettingsMenu settings={settings} set={change} reduceMotion={reduceMotion} setReduceMotion={setReduceMotion} reset={reset} />
                 <ThemeButton theme={theme} onToggle={toggle} />
             </header>
@@ -416,9 +388,10 @@ export const Tide: React.FC = () => {
                     )}
                 </div>
 
-                {error && <p className="muted">{error}</p>}
+                <LoadError busy={busy} onRetry={seats.retry} text={seats.leaving || !error ? null : !src ? 'Couldn’t load the numbers.'
+                    : src.part ? 'Couldn’t load all the courses.' : `Couldn’t load the newest numbers. These are from ${day(src.now)}, ${clock(src.now)}.`} />
                 {/* While loading: the shapes of the page, not a message. */}
-                {!src && !error && (
+                {!src && !error && seats.firstVisit && (
                     <section className="group is-loading" aria-busy="true" aria-label="Loading courses">
                         <div className="group-head skel skel-head" />
                         <div className="cards">
@@ -434,7 +407,7 @@ export const Tide: React.FC = () => {
                     </section>
                 )}
 
-                <div key={listKey} ref={listBox} className={listKey ? 'list-swap' : undefined}>
+                <div key={`${seats.termId}:${listKey}`} ref={listBox} className={`tide-list list-swap ${seats.leaving ? 'is-leaving' : ''}`}>
                     {groups.map((g) => (
                         <section key={g.key || 'all'} className="group">
                             {g.key && <h2 className="group-head" data-k={`group:${g.key}`}>{g.key}</h2>}
@@ -457,7 +430,7 @@ export const Tide: React.FC = () => {
                 )}
             </main>
 
-            {current && src && <CourseSheet row={current} course={term?.courses.find((c) => c.abbr === current.s.abbr)} reqs={reqs} tl={src.tl} now={src.now} anchors={anchors} settings={settings} onClose={() => setOpen(null)} />}
+            {current && src && !seats.leaving && <CourseSheet row={current} course={term?.courses.find((c) => c.abbr === current.s.abbr)} reqs={reqs} tl={src.tl} now={src.now} anchors={anchors} settings={settings} onClose={() => setOpen(null)} />}
         </div>
     );
 };

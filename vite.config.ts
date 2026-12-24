@@ -7,8 +7,9 @@ export default defineConfig({
     build: {
         rollupOptions: {
             // index.html: the home page (/); craft.html: the builder (/craft);
-            // tide.html: Tide, the seat history ("Monitor", /tide).
-            input: { home: 'index.html', craft: 'craft.html', tide: 'tide.html' },
+            // tide.html: Tide, the seat history ("Monitor", /tide); stats.html: one
+            // registration in numbers (/stats).
+            input: { home: 'index.html', craft: 'craft.html', tide: 'tide.html', stats: 'stats.html' },
         },
     },
 });

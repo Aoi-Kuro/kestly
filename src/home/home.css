@@ -12,7 +12,9 @@ html.home-page, html.home-page body { height: auto; overflow: visible; }
 .home-name { margin: 18px 0 0; font-size: 56px; line-height: 1.05; font-weight: 700; letter-spacing: -.035em; }
 .home-desc { margin: 14px 0 0; max-width: 30em; color: var(--muted); font-size: 17px; line-height: 1.5; text-wrap: balance; }
 
-.home-actions { display: flex; gap: 12px; margin-top: 34px; }
+/* Builder and Monitor side by side, Stats under both. */
+.home-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 34px; }
+.home-btn:nth-child(3) { grid-column: 1 / -1; }
 .home-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 9px;
   min-width: 172px; height: 50px; padding: 0 20px;
@@ -46,6 +48,7 @@ html.home-page, html.home-page body { height: auto; overflow: visible; }
 .home-btn { animation: rise .6s var(--ease) backwards; }
 .home-btn:nth-child(1) { animation-delay: .55s; }
 .home-btn:nth-child(2) { animation-delay: .62s; }
+.home-btn:nth-child(3) { animation-delay: .69s; }
 .home-top .theme-btn { animation: fade-in .6s ease .3s backwards; }
 @keyframes sun-rise { from { opacity: 0; transform: translateY(9px) scale(.55); } }
 @keyframes ray-draw { from { stroke-dashoffset: 7; opacity: 0; } }
@@ -60,7 +63,7 @@ html.vt-nav .home-logo .logo-rays { animation: rays-breathe 5s ease-in-out 1.4s 
   .home-logo { width: 104px; height: 104px; }
   .home-name { font-size: 44px; }
   .home-desc { font-size: 16px; }
-  .home-actions { flex-direction: column; width: 100%; max-width: 320px; gap: 10px; margin-top: 28px; }
+  .home-actions { grid-template-columns: 1fr; width: 100%; max-width: 320px; gap: 10px; margin-top: 28px; }
   .home-btn { width: 100%; }
 }
 

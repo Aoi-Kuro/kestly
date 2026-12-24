@@ -112,6 +112,12 @@ const DATES: Record<string, KeyDates> = {
 
 export const keyDatesFor = (termId: string | undefined) => (termId ? DATES[termId] : undefined);
 
+/** Courses can still be added (undefined: no dates for this term). */
+export const addingOpen = (termId: string, t: number) => {
+    const k = keyDatesFor(termId);
+    return k && t < k.addDeadline;
+};
+
 /** The server's last download right after a deadline has this long to arrive. */
 export const LAST_READ_MS = 10 * 60_000;
 

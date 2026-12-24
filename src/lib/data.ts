@@ -23,13 +23,23 @@ export interface PlacesFile { checkedAt: string, changedAt?: string, places: Pla
  * 'revalidate': ask the server whether the cached copy is still current; an
  * unchanged file costs a 304 with no body (used for the big term file).
  */
+/** Semester files read during this visit, newest last: a semester opened again shows at once. */
+const kept = new Map<string, unknown>();
+const KEPT = 12; // the schedule, places and requisites of 4 semesters
+const keep = <T,>(file: string, data: T) => {
+    kept.delete(file);
+    kept.set(file, data);
+    for (const k of kept.keys()) if (kept.size > KEPT) kept.delete(k);
+    return data;
+};
+
 const getJson = async <T,>(file: string, fresh: boolean | 'revalidate' = false): Promise<{ data: T, live: boolean }> => {
     const bust = fresh === true ? `?t=${Date.now()}` : '';
     const init: RequestInit = fresh === 'revalidate' ? { cache: 'no-cache' } : {};
     if (LIVE) {
         try {
             const res = await fetch(`${LIVE}/${file}${bust}`, init);
-            if (res.ok) return { data: await res.json() as T, live: true };
+            if (res.ok) return { data: keep(file, await res.json() as T), live: true };
         } catch { /* fall back */ }
     }
     const res = await fetch(`${SNAPSHOT}/${file}${bust}`, init);
@@ -42,6 +52,11 @@ export const loadTerms = async () => (await getJson<{ terms: TermInfo[] }>('term
 /** Term files from Supabase carry fetchedAt: when the schedule last changed. */
 export type LoadedTerm = Term & { fetchedAt?: string };
 
+/** The same version of a schedule. */
+export const sameTerm = (a: LoadedTerm, b: LoadedTerm) => a.id === b.id && (a.fetchedAt ?? a.generatedAt) === (b.fetchedAt ?? b.generatedAt);
+
+export const keptTerm = (id: string) => kept.get(`term-${id}.json`) as LoadedTerm | undefined;
+
 export const loadTerm = (id: string, revalidate = false) => getJson<LoadedTerm>(`term-${id}.json`, revalidate && 'revalidate');
 
 export const loadPlaces = (id: string, fresh = false) => getJson<PlacesFile>(`places-${id}.json`, fresh);
@@ -53,25 +68,29 @@ export const loadReqs = (id: string, revalidate = false) => getJson<ReqFile>(`re
  * Requirements of a term: loaded with it, then asked again every few minutes
  * (an unchanged file costs a 304). missing: this term has none.
  */
-export const useReqs = (termId: string | undefined) => {
+export const useReqs = (termId: string | undefined, past = false) => {
     const [state, setState] = React.useState<{ termId?: string, file?: ReqFile, live: boolean, missing: boolean }>({ live: false, missing: false });
+    // An answer for a term no longer shown is dropped.
+    const wanted = React.useRef(termId);
+    wanted.current = termId;
     const load = React.useCallback(async (revalidate: boolean) => {
         if (!termId) return;
         try {
             const { data, live } = await loadReqs(termId, revalidate);
-            setState((s) => (s.termId === termId && s.file?.changedAt === data.changedAt && s.live === live ? s : { termId, file: data, live, missing: false }));
+            if (wanted.current === termId) setState((s) => (s.termId === termId && s.file?.changedAt === data.changedAt && s.live === live ? s : { termId, file: data, live, missing: false }));
         } catch {
-            setState((s) => (s.termId === termId && s.file ? s : { termId, live: false, missing: true }));
+            if (wanted.current === termId) setState((s) => (s.termId === termId && s.file ? s : { termId, live: false, missing: true }));
         }
     }, [termId]);
     React.useEffect(() => {
-        setState({ termId, live: false, missing: false });
+        setState({ termId, file: kept.get(`reqs-${termId}.json`) as ReqFile | undefined, live: false, missing: false });
         load(false);
+        if (past) return; // final
         const tick = () => { if (document.visibilityState === 'visible') load(true); };
         const id = window.setInterval(tick, 5 * 60_000);
         document.addEventListener('visibilitychange', tick);
         return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', tick); };
-    }, [load, termId]);
+    }, [load, termId, past]);
     const current = state.termId === termId ? state : { live: false, missing: false, file: undefined };
     return { ...current, reload: React.useCallback(() => load(true), [load]) };
 };
@@ -81,11 +100,17 @@ const HIDDEN_MS = 60 * 60_000;
 // about 15 s, so the page asks right after that: hh:mm:20.
 const POLL_AT_SECOND = 20;
 
-/** Places for a term: every minute while the tab is visible, at least hourly while hidden. */
-/** auto off: no polling, only the first load, a page coming back into view, and refresh(). */
+/**
+ * Places for a term: every minute while the tab is visible, at least hourly while hidden.
+ * auto off (or a past term, whose numbers are final): no polling, only the first load,
+ * a page coming back into view, and refresh().
+ */
 export const usePlaces = (termId: string | undefined, auto = true) => {
     const [state, setState] = React.useState<{ file?: PlacesFile, live: boolean, loading: boolean, error?: string }>({ live: false, loading: false });
     const lastFetch = React.useRef(0);
+    // An answer for a term no longer shown is dropped.
+    const wanted = React.useRef(termId);
+    wanted.current = termId;
 
     const refresh = React.useCallback(async (fresh = false) => {
         if (!termId) return;
@@ -93,14 +118,14 @@ export const usePlaces = (termId: string | undefined, auto = true) => {
         setState((s) => ({ ...s, loading: true }));
         try {
             const { data, live } = await loadPlaces(termId, fresh);
-            setState({ file: data, live, loading: false });
+            if (wanted.current === termId) setState({ file: data, live, loading: false });
         } catch (e) {
-            setState((s) => ({ ...s, loading: false, error: e instanceof Error ? e.message : String(e) }));
+            if (wanted.current === termId) setState((s) => ({ ...s, loading: false, error: e instanceof Error ? e.message : String(e) }));
         }
     }, [termId]);
 
     React.useEffect(() => {
-        setState({ live: false, loading: false });
+        setState({ file: kept.get(`places-${termId}.json`) as PlacesFile | undefined, live: false, loading: false });
         refresh();
         const onShow = () => { if (document.visibilityState === 'visible') refresh(true); };
         document.addEventListener('visibilitychange', onShow);

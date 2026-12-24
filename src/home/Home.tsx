@@ -74,6 +74,11 @@ export const Home: React.FC = () => {
                         <span>Monitor</span>
                         <svg className="icon home-arrow" viewBox="0 0 24 24" aria-hidden><path d="M5 12h13M13 6l6 6-6 6" /></svg>
                     </a>
+                    <a className="home-btn" href="/stats">
+                        <svg className="icon" viewBox="0 0 24 24" aria-hidden><path d="M3 20.5h18M6.5 17v-5M12 17V4.5M17.5 17V9" /></svg>
+                        <span>Stats</span>
+                        <svg className="icon home-arrow" viewBox="0 0 24 24" aria-hidden><path d="M5 12h13M13 6l6 6-6 6" /></svg>
+                    </a>
                 </nav>
             </main>
             <footer className="home-foot">

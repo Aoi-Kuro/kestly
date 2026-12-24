@@ -1,0 +1,25 @@
+/* What each colour means on /stats, for every theme, kind of colour blindness and
+   contrast. The colours are the site's own (--s1 to --s8, --ok, --warn, --bad);
+   which of them stand here was computed: the six that differ most from each other
+   and from "full" as that vision sees them. --low, --mid and --high are the squares
+   of courses under 50%, 50-89% and 90-99% taken: on the way from "free" to "full";
+   in the light theme's special looks, lighter steps of "full" (their "free" and
+   "almost full" are as dark as it). tests/statsPalette.test.ts measures all this. */
+.stats { --full: var(--bad); --given: var(--warn); --heat: #ff8a3d; --all: var(--muted); }
+:root[data-theme="light"] .stats { --heat: #f07a2a; }
+:root .stats { --taken: var(--s1); --y4: var(--s6); --y3: var(--s3); --y2: var(--s4); --gr: var(--s7); --y1: var(--s5); --low: var(--ok); --mid: var(--warn); --high: #e0902a; }
+:root[data-theme="light"] .stats { --taken: var(--s1); --y4: var(--s6); --y3: var(--s3); --y2: var(--s2); --gr: var(--s7); --y1: var(--s5); --low: var(--s3); --mid: var(--s4); --high: var(--s2); }
+:root[data-vision="protan"] .stats { --taken: var(--s3); --y4: var(--s2); --y3: var(--s4); --y2: var(--s8); --gr: var(--s7); --y1: var(--s5); --low: var(--ok); --mid: var(--warn); --high: #eca41b; }
+:root[data-vision="protan"][data-theme="light"] .stats { --taken: var(--s8); --y4: var(--s6); --y3: var(--s1); --y2: var(--s5); --gr: var(--s4); --y1: var(--s3); --low: #d9bcc2; --mid: #c18a95; --high: #a75364; }
+:root[data-vision="deutan"] .stats { --taken: var(--s5); --y4: var(--s8); --y3: var(--s2); --y2: var(--s7); --gr: var(--s3); --y1: var(--s6); --low: var(--ok); --mid: var(--warn); --high: #fc9f2c; }
+:root[data-vision="deutan"][data-theme="light"] .stats { --taken: var(--s8); --y4: var(--s2); --y3: var(--s1); --y2: var(--s4); --gr: var(--s5); --y1: var(--s7); --low: #d9bdbf; --mid: #c18b90; --high: #a7555c; }
+:root[data-vision="tritan"] .stats { --taken: var(--s4); --y4: var(--s1); --y3: var(--s6); --y2: var(--s3); --gr: var(--s8); --y1: var(--s5); --low: var(--ok); --mid: var(--warn); --high: #d5833e; }
+:root[data-vision="tritan"][data-theme="light"] .stats { --taken: var(--s4); --y4: var(--s6); --y3: var(--s1); --y2: var(--s3); --gr: var(--s5); --y1: var(--s8); --low: #d8bcc7; --mid: #bf8a9e; --high: #a55372; }
+:root[data-contrast="high"] .stats { --taken: var(--s2); --y4: var(--s1); --y3: var(--s5); --y2: var(--s8); --gr: var(--s6); --y1: var(--s3); --low: var(--ok); --mid: var(--warn); --high: #e2a958; }
+:root[data-contrast="high"][data-theme="light"] .stats { --taken: var(--s5); --y4: var(--s4); --y3: var(--s3); --y2: var(--s2); --gr: var(--s7); --y1: var(--s1); --low: #dac3ca; --mid: #b78b99; --high: #924f64; }
+:root[data-contrast="high"][data-vision="protan"] .stats { --taken: var(--s4); --y4: var(--s2); --y3: var(--s1); --y2: var(--s7); --gr: var(--s8); --y1: var(--s6); --low: var(--ok); --mid: var(--warn); --high: #d8b045; }
+:root[data-contrast="high"][data-vision="protan"][data-theme="light"] .stats { --taken: var(--s1); --y4: var(--s4); --y3: var(--s8); --y2: var(--s6); --gr: var(--s5); --y1: var(--s3); --low: #d6c6c2; --mid: #b1928b; --high: #885a4e; }
+:root[data-contrast="high"][data-vision="deutan"] .stats { --taken: var(--s8); --y4: var(--s6); --y3: var(--s3); --y2: var(--s2); --gr: var(--s5); --y1: var(--s4); --low: var(--ok); --mid: var(--warn); --high: #feb463; }
+:root[data-contrast="high"][data-vision="deutan"][data-theme="light"] .stats { --taken: var(--s1); --y4: var(--s5); --y3: var(--s8); --y2: var(--s3); --gr: var(--s7); --y1: var(--s4); --low: #d6c6c2; --mid: #b1928b; --high: #885a4e; }
+:root[data-contrast="high"][data-vision="tritan"] .stats { --taken: var(--s2); --y4: var(--s3); --y3: var(--s7); --y2: var(--s5); --gr: var(--s8); --y1: var(--s4); --low: var(--ok); --mid: var(--warn); --high: #eeb46d; }
+:root[data-contrast="high"][data-vision="tritan"][data-theme="light"] .stats { --taken: var(--s3); --y4: var(--s7); --y3: var(--s1); --y2: var(--s4); --gr: var(--s2); --y1: var(--s8); --low: #d9c3cc; --mid: #b78b9d; --high: #914f69; }

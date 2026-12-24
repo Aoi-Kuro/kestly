@@ -153,7 +153,11 @@ html.vt-nav .app { animation: none; }
   border: solid var(--accent); border-width: 0 1.8px 1.8px 0; transform: translateY(-65%) rotate(45deg);
 }
 .select-option[aria-selected="true"] { color: var(--accent); }
-.term-select { width: 150px; }
+/* The semester picker (components/TermSelect.tsx): as wide as its name. */
+.term-pick { min-width: 0; animation: fade-in .3s ease backwards; }
+.term-select .select-value { overflow: hidden; white-space: nowrap; }
+.term-select .select-menu { min-width: max(100%, 150px); white-space: nowrap; }
+.term-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; animation: rise .3s var(--ease) backwards; }
 .term-select .select-btn { font-weight: 550; }
 
 /* option rows inside section selects */
@@ -338,8 +342,20 @@ html.vt-nav .app { animation: none; }
 .pdf-go { justify-content: center; margin-top: 2px; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 .pdf-go:hover { background: var(--accent); filter: brightness(.92); }
 
-.banner { margin: 12px 16px 0; padding: 10px 12px; border-radius: 9px; color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); }
-.loading { display: flex; align-items: center; gap: 10px; color: var(--muted); padding: 16px; }
+/* Something couldn't be loaded (components/LoadError.tsx): the page makes room, then closes it. */
+.load-error { display: grid; grid-template-rows: 1fr; animation: load-error-in .36s var(--ease) .15s backwards; }
+.load-error.is-leaving { animation: load-error-out .28s var(--ease-io) forwards; pointer-events: none; }
+@keyframes load-error-in { from { grid-template-rows: 0fr; opacity: 0; } }
+@keyframes load-error-out { to { grid-template-rows: 0fr; opacity: 0; } }
+.load-error-clip { min-height: 0; overflow: hidden; }
+.load-error-box { display: flex; align-items: center; gap: 10px; margin: 6px 0; padding: 8px 8px 8px 12px; border-radius: 9px; background: color-mix(in srgb, var(--bad) 10%, transparent); }
+.load-error-box .icon { color: var(--bad); }
+.load-error-box p { flex: 1; min-width: 0; margin: 0; }
+.load-error-box .btn { flex-shrink: 0; min-width: 88px; justify-content: center; }
+.load-error-box .btn span { animation: fade-in .2s ease backwards; }
+.main .load-error-box { margin: 12px 16px 0; }
+/* Only a wait long enough to notice says so. */
+.loading { animation: fade-in .25s ease .2s backwards; display: flex; align-items: center; gap: 10px; color: var(--muted); padding: 16px; }
 .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--accent); animation: spin .7s linear infinite; }
 
 /* ── calendar ────────────────────────────────────────── */
@@ -447,7 +463,6 @@ html.vt-nav .app { animation: none; }
   .cal-wrap { padding-left: 6px; padding-right: 6px; }
   .block { padding: 4px 4px; }
   .block-meta { display: none; }
-  .term-select { width: 128px; }
   .term-select .term-long { display: none; }
   .term-select .term-short { display: inline; white-space: nowrap; }
   /* phones: let the course code and section stack instead of being cut off */
@@ -876,7 +891,7 @@ html:not(.vt-nav) .page-line { transform-origin: center; animation: page-line-in
 }
 /* The bar never squeezes its buttons; only the semester picker gives way. */
 .top > * { flex-shrink: 0; }
-.top > .term-select { flex-shrink: 1; min-width: 0; }
+.top > .term-pick { flex-shrink: 1; }
 @media (max-width: 640px) {
   .top .btn:has(> .hide-sm) { width: 34px; padding: 0; justify-content: center; }
 }
@@ -885,17 +900,18 @@ html:not(.vt-nav) .page-line { transform-origin: center; animation: page-line-in
   .pages { padding-left: 3px; }
   .page-link { padding: 0 8px; font-size: 13.5px; }
   .page-line { left: 6px; right: 6px; }
-  .term-select { width: 112px; }
   .term-select .select-btn { padding: 5px 7px 5px 9px; gap: 4px; font-size: 13px; }
   .top .btn, .top .btn:has(> .hide-sm) { width: 32px; }
 }
 @media (max-width: 350px) {
   .term-select .chevron { display: none; }
-  .term-select .select-value { overflow: hidden; }
-  .term-select .term-short { overflow: hidden; text-overflow: ellipsis; }
+  .term-select .select-btn { padding: 5px; font-size: 12px; letter-spacing: -.01em; }
+  .page-link { padding: 0 5px; }
+  .page-line { left: 3px; right: 3px; }
 }
 /* A folded item gives back exactly one gap, whatever the bar's gap on this screen. */
 .top { --gap: 10px; gap: var(--gap); }
 .top .update-wrap.is-hidden { margin-left: calc(-1 * var(--gap)); }
 @media (max-width: 640px) { .top { --gap: 6px; } }
 @media (max-width: 400px) { .top { --gap: 5px; } }
+@media (max-width: 350px) { .top { --gap: 3px; } }
