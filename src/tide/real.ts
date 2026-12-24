@@ -31,6 +31,19 @@ export interface RealSource {
     snaps: number[];
 }
 
+/**
+ * A section's numbers over time. By the registrar's time, not as stored:
+ * downloads running at once in a rush can be stored the other way round.
+ */
+export const changesOf = (before: Change | undefined, rows: Row[]): Change[] => {
+    const out = before ? [before] : [];
+    for (const r of [...rows].sort((a, b) => a.t - b.t || a.id - b.id)) {
+        const last = out[out.length - 1];
+        if (!last || last.enr !== r.enr || last.cap !== r.cap) out.push({ t: r.t, enr: r.enr, cap: r.cap });
+    }
+    return out;
+};
+
 /** Reads and keeps the term's history; update() adds what was recorded since. */
 export const realHistory = (term: LoadedTerm, signal?: AbortSignal) => {
     const tl = timelineOf(term.id);
@@ -61,13 +74,8 @@ export const realHistory = (term: LoadedTerm, signal?: AbortSignal) => {
             const key = `${c.abbr}|${st}`;
             const before = base.places[key];
             const rows = bySection.get(key) ?? [];
-            const changes: Change[] = before ? [{ t: Math.min(baseAt, tl.start), enr: before[0], cap: before[1] }] : [];
-            for (const r of rows) {
-                const last = changes[changes.length - 1];
-                if (!last || last.enr !== r.enr || last.cap !== r.cap) changes.push({ t: r.t, enr: r.enr, cap: r.cap });
-            }
+            const changes = changesOf(before && { t: Math.min(baseAt, tl.start), enr: before[0], cap: before[1] }, rows);
             if (!changes.length) return null;
-            changes.sort((a, b) => a.t - b.t);
             const first = changes.find((x) => x.cap !== null);
             const atStart = changes.filter((x) => x.t <= tl.start).at(-1);
             const end = changes[changes.length - 1];
