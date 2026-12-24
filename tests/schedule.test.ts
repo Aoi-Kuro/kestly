@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { discoverTerms, parseClock, parseScheduleRows, placeChanges, placesOf } from '../supabase/functions/_shared/schedule.ts';
+import { discoverTerms, parseClock, parseScheduleRows, placesOf } from '../supabase/functions/_shared/schedule.ts';
 
 const header = ['School', 'Level', 'Course Abbr', 'S/T', 'Course Title', 'Cr(US)', 'Cr(ECTS)', 'Start date', 'End date', 'Days', 'Time', 'Enr', 'Cap', 'Faculty', 'Room'];
 const row = (abbr: string, st: string, day: string, time: string, enr = 0, cap = 30) =>
@@ -73,25 +73,5 @@ describe('termOrder', () => {
         const { byNewest } = await import('../supabase/functions/_shared/schedule.ts');
         const list = [{ name: 'Fall 2023' }, { name: 'Summer 2023' }, { name: 'Spring 2024' }, { name: 'Spring 2023' }];
         expect(list.sort(byNewest).map((t) => t.name)).toEqual(['Spring 2024', 'Fall 2023', 'Summer 2023', 'Spring 2023']);
-    });
-});
-
-describe('placeChanges', () => {
-    it('records enrolled and capacity changes, both ways', () => {
-        expect(placeChanges({ 'A|1L': [10, 20], 'B|1L': [5, 30] }, { 'A|1L': [11, 20], 'B|1L': [5, 25] }))
-            .toEqual([['A|1L', 11, 20], ['B|1L', 5, 25]]);
-    });
-    it('records nothing when nothing changed', () => {
-        expect(placeChanges({ 'A|1L': [10, 20] }, { 'A|1L': [10, 20] })).toEqual([]);
-    });
-    it('records a new section with its first numbers', () => {
-        expect(placeChanges({ 'A|1L': [10, 20] }, { 'A|1L': [10, 20], 'A|2L': [0, 15] })).toEqual([['A|2L', 0, 15]]);
-    });
-    it('records a removed section with no numbers, and its return', () => {
-        expect(placeChanges({ 'A|1L': [10, 20], 'A|2L': [3, 15] }, { 'A|1L': [10, 20] })).toEqual([['A|2L', null, null]]);
-        expect(placeChanges({ 'A|1L': [10, 20] }, { 'A|1L': [10, 20], 'A|2L': [3, 15] })).toEqual([['A|2L', 3, 15]]);
-    });
-    it('sees one section replaced by another with the same count', () => {
-        expect(placeChanges({ 'A|1L': [1, 20] }, { 'A|2L': [0, 20] })).toEqual([['A|2L', 0, 20], ['A|1L', null, null]]);
     });
 });

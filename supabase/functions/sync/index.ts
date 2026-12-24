@@ -38,7 +38,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { getDocumentProxy, getResolvedPDFJS } from 'npm:unpdf@3.1.0';
 
 import {
-    byNewest, discoverTerms, parseScheduleRows, placeChanges, placesOf, registrarXlsUrl, REGISTRAR_SCHEDULES_PAGE,
+    byNewest, discoverTerms, parseScheduleRows, placesOf, registrarXlsUrl, REGISTRAR_SCHEDULES_PAGE,
 } from '../_shared/schedule.ts';
 import type { Places, Term } from '../_shared/schedule.ts';
 import { retryAfterMs, THROTTLE_STATUSES, throttleWaitMs } from '../_shared/backoff.ts';
@@ -327,11 +327,15 @@ const download = async (row: TermRow, timeout: number, startedAt: string, log: b
     const dataChanged = dataHash !== row.data_hash;
 
     // Saved only if the registrar made this file after the saved one (downloads
-    // running at once can finish out of order); what changed is counted against
-    // the numbers it replaces.
-    const { data: prevSaved, error: acceptError } = await sb.rpc('accept_places', { p_id: row.id, p_generated: generatedAt, p_places: places });
-    if (acceptError) throw acceptError;
-    if (prevSaved === null || prevSaved === undefined) {
+    // running at once can finish out of order). The same transaction records
+    // what changed in place_changes (capacity changes, new sections and removed
+    // ones too), before anything below can fail: a change saved but not recorded
+    // would never be seen again, as the next download is compared with it.
+    const { data: changed, error: saveError } = await sb.rpc('save_places', {
+        p_id: row.id, p_generated: generatedAt, p_places: places, p_at: checkedAt,
+    });
+    if (saveError) throw saveError;
+    if (typeof changed !== 'number') {
         if (log) {
             await logCheck({
                 term_id: row.id, started_at: startedAt, finished_at: checkedAt, ok: true,
@@ -340,31 +344,17 @@ const download = async (row: TermRow, timeout: number, startedAt: string, log: b
         }
         return { term: row.id, courses: term.courses.length, dataChanged: false, placesChanged: 0, stale: true };
     }
-    const prev = prevSaved as Places;
     if (dataChanged) await upload(`term-${row.id}.json`, { ...term, fetchedAt: checkedAt }, 300);
-    // Includes capacity changes, new sections and removed ones (null numbers).
-    const changed = placeChanges(prev, places);
-    const placesChanged = changed.length > 0;
-    const changedAt = placesChanged ? checkedAt : (row.last_changed ?? checkedAt);
+    const changedAt = changed > 0 ? checkedAt : (row.last_changed ?? checkedAt);
 
     await upload(`places-${row.id}.json`, { checkedAt, changedAt, generatedAt: term.generatedAt, places }, 30);
-
-    for (let i = 0; i < changed.length; i += 500) {
-        const { error } = await sb.from('place_changes').insert(
-            changed.slice(i, i + 500).map(([section, enr, cap]) => ({
-                term_id: row.id, section, enr, cap, at: checkedAt, generated_at: generatedAt,
-            })),
-        );
-        if (error) throw error;
-    }
 
     const { error } = await sb.from('terms').update({
         name: term.name || row.name,
         data_hash: dataHash,
-        // places: saved by accept_places (a slower, older download must not overwrite it)
+        // places and last_changed: saved by save_places (a slower, older download must not overwrite them)
         sections: Object.keys(places).length,
         generated_at: term.generatedAt,
-        last_changed: changedAt,
     }).eq('id', row.id);
     if (error) throw error;
 
@@ -372,11 +362,11 @@ const download = async (row: TermRow, timeout: number, startedAt: string, log: b
     if (log) {
         await logCheck({
             term_id: row.id, started_at: startedAt, finished_at: checkedAt, ok: true,
-            generated_at: generatedAt, changed: changed.length,
+            generated_at: generatedAt, changed,
         });
     }
 
-    return { term: row.id, courses: term.courses.length, dataChanged, placesChanged: changed.length };
+    return { term: row.id, courses: term.courses.length, dataChanged, placesChanged: changed };
 };
 
 interface ReqRow { term_id: string, level: string, data: ReqMap | null, data_hash: string | null, courses: number | null, checked_at: string | null }
