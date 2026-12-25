@@ -1,8 +1,11 @@
 import React from 'react';
 
-/** Round "enrolled/capacity" pill; colour by how full the section is. */
+import { isClosed, isFull } from '../lib/seats';
+
+/** Round "enrolled/capacity" pill, or "Closed"; colour by how full the section is. */
 export const Seats: React.FC<{ enr: number, cap: number }> = ({ enr, cap }) => {
-    const tone = !cap ? 'none' : enr >= cap ? 'full' : enr / cap >= 0.8 ? 'tight' : 'open';
+    const closed = isClosed({ enr, cap });
+    const tone = isFull({ enr, cap }) ? 'full' : !cap ? 'none' : enr / cap >= 0.8 ? 'tight' : 'open';
     const left = Math.max(cap - enr, 0);
     const [pulse, setPulse] = React.useState(false);
     const prev = React.useRef(enr);
@@ -19,9 +22,9 @@ export const Seats: React.FC<{ enr: number, cap: number }> = ({ enr, cap }) => {
     return (
         <span
             className={`seats seats-${tone} ${pulse ? 'is-pulse' : ''}`}
-            title={cap ? `${enr} enrolled of ${cap}, ${left} ${left === 1 ? 'seat' : 'seats'} left` : 'Capacity not published'}
+            title={closed ? `Closed: no more seats, ${enr} enrolled` : cap ? `${enr} enrolled of ${cap}, ${left} ${left === 1 ? 'seat' : 'seats'} left` : 'Capacity not published'}
         >
-            {enr}/{cap}
+            {closed ? 'Closed' : `${enr}/${cap}`}
         </span>
     );
 };

@@ -14,6 +14,7 @@ import {
     nextColor, overlaps, showWhen, typeName, typesOf, usePlan, withPlaces,
 } from './lib/plan';
 import type { PlannedCourse } from './lib/plan';
+import { isFull } from './lib/seats';
 import { useTheme } from './lib/theme';
 import { Logo } from './components/Logo';
 import { ThemeButton } from './components/ThemeButton';
@@ -524,8 +525,8 @@ export const App: React.FC = () => {
                                         const others = chosen.filter((x) => !(x.c.abbr === activeCourse.abbr && x.s.type === type));
                                         const options = activeCourse.sections.filter((s) => s.type === type).flatMap((raw) => {
                                             const s = withPlaces(activeCourse.abbr, raw, live);
-                                            // Full sections: as any other, faded, or left out (the one you picked always stays).
-                                            const full = s.cap > 0 && s.enr >= s.cap;
+                                            // Full (or closed) sections: as any other, faded, or left out (the one you picked always stays).
+                                            const full = isFull(s);
                                             if (full && settings.full === 'hide' && active.picks[type] !== s.st) return [];
                                             const dim = full && settings.full === 'dim' ? 'is-full' : '';
                                             const clashes = others

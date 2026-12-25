@@ -18,6 +18,12 @@ describe('courseSteps', () => {
         const c = course([['1L', 'L', [[0, 0, 50], [10, 30, 50]]], ['1Lb', 'Lb', [[0, 0, 20], [10, 15, 20]]], ['2Lb', 'Lb', [[0, 0, 20], [10, 15, 20]]]]);
         expect(courseSteps(c)).toEqual([{ t: 0, enr: 0, places: 40 }, { t: 10, enr: 30, places: 40 }]);
     });
+    it('keeps the students of a closed section, whose places are theirs', () => {
+        // The whole course closed: nobody left it, and it is full.
+        expect(courseSteps(course([['1L', 'L', [[0, 5, 7], [10, 5, 0]]]]))).toEqual([{ t: 0, enr: 5, places: 7 }, { t: 10, enr: 5, places: 5 }]);
+        // One of two: the other's free seats still count.
+        expect(courseSteps(course([['1T', 'T', [[0, 20, 60], [10, 20, 0]]], ['2T', 'T', [[0, 30, 60]]]])).at(-1)).toEqual({ t: 10, enr: 50, places: 80 });
+    });
     it('leaves out sections without places and those removed', () => {
         const c = course([['1L', 'L', [[0, 5, 10], [20, null, null]]], ['1R', 'R', [[0, 0, 0]]]]);
         expect(courseSteps(c)).toEqual([{ t: 0, enr: 5, places: 10 }, { t: 20, enr: 0, places: 0 }]);

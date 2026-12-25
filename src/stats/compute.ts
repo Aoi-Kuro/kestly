@@ -4,10 +4,12 @@
 // How it counts: a student in a course is in one section of each of its types
 // (lecture, lab, recitation), so a course's enrolment is that of its fullest
 // type, and its places are those of its smallest one. A course is full when no
-// place is left by that count.
+// place is left by that count. A section the registrar closed (no seats, but
+// students in it) has as many places as students: they didn't leave.
 
 import type { Course, Term } from '../lib/data';
 import { dayKey } from '../lib/keydates';
+import { isClosed, isFull as isSectionFull } from '../lib/seats';
 import { openingTiny } from '../tide/sample';
 import type { Opening } from '../tide/sample';
 import { almaty, hourOf } from '../tide/scale';
@@ -37,7 +39,7 @@ export const courseSteps = (s: CourseSeries, end = Infinity): Step[] => {
             const v = stateAt(x, t);
             if (!v) continue;
             const sum = by.get(x.type) ?? [0, 0];
-            by.set(x.type, [sum[0] + v.enr, sum[1] + v.cap]);
+            by.set(x.type, [sum[0] + v.enr, sum[1] + (isClosed(v) ? v.enr : v.cap)]);
         }
         const types = [...by.values()].filter(([, cap]) => cap > 0);
         const step = { t, enr: Math.max(0, ...types.map((x) => x[0])), places: types.length ? Math.min(...types.map((x) => x[1])) : 0 };
@@ -223,9 +225,9 @@ export const computeStats = (src: Source, term: Term, level: Level) => {
     for (const c of courses) {
         for (const x of src.get(c).sections) {
             const v = stateAt(x, now);
-            if (!v || v.cap <= 0) continue;
+            if (!v || (v.cap <= 0 && !isClosed(v))) continue;
             sections++;
-            if (v.enr >= v.cap) fullSections++;
+            if (isSectionFull(v)) fullSections++;
         }
     }
 

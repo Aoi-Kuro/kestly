@@ -10,7 +10,7 @@ export interface SectionSeries {
     st: string;
     /** "L", "R", "Lb"... */
     type: string;
-    /** Capacity at its first record: the 100% line. */
+    /** Its first capacity: the 100% line (1 if it never had seats, so it can be divided by). */
     cap0: number;
     changes: Change[];
     /** When it first appeared, if after the first check. */
@@ -19,11 +19,29 @@ export interface SectionSeries {
     removedAt?: number;
 }
 
+/** It had seats at some point (some sections never do: their capacity isn't published). */
+export const hadSeats = (s: SectionSeries) => s.changes.some((c) => !!c.cap);
+
+/**
+ * The first capacities of the sections there from the start, added up (of all of
+ * them if every one came later); those that never had seats add nothing.
+ */
+export const firstSeats = (sections: SectionSeries[]) => {
+    const sum = (list: SectionSeries[]) => list.filter(hadSeats).reduce((n, x) => n + x.cap0, 0);
+    return sum(sections.filter((x) => !x.addedAt)) || sum(sections);
+};
+
+/** Closed by the registrar: no seats now, but it had some, or still has students. */
+export const closedWith = (s: SectionSeries, v: { enr: number, cap: number }) => v.cap === 0 && (v.enr > 0 || hadSeats(s));
+
+/** How full it is, of its capacity then; a closed section is full. */
+export const fillWith = (s: SectionSeries, v: { enr: number, cap: number }) => (v.cap ? v.enr / v.cap : closedWith(s, v) ? 1 : 0);
+
 export interface CourseSeries {
     abbr: string;
     title: string;
     sections: SectionSeries[];
-    /** Sum of the first capacities of the sections present at the first check. */
+    /** Sum of the sections' first capacities (see firstSeats). */
     cap0: number;
 }
 
@@ -39,6 +57,15 @@ export const stateAt = (s: SectionSeries, t: number): { enr: number, cap: number
     const x = c[lo];
     return x.enr === null || x.cap === null ? null : { enr: x.enr, cap: x.cap };
 };
+
+/**
+ * Seats somebody can still take, section by section: one with more students
+ * than seats (or closed) takes nothing away from the others.
+ */
+export const freeAt = (sections: SectionSeries[], t: number) => sections.reduce((n, s) => {
+    const v = stateAt(s, t);
+    return n + (v ? Math.max(0, v.cap - v.enr) : 0);
+}, 0);
 
 /** A course's enrolled and capacity at t, both as shares of its first total capacity. */
 export const courseAt = (c: CourseSeries, t: number) => {
@@ -84,6 +111,6 @@ export const totalOf = (key: string, type: string, sections: SectionSeries[]): S
         const last = changes[changes.length - 1];
         if (!last || last.enr !== c.enr || last.cap !== c.cap) changes.push(c);
     }
-    const first = sections.filter((x) => !x.addedAt).reduce((n, x) => n + x.cap0, 0);
+    const first = firstSeats(sections);
     return { key, st: 'All', type, cap0: first || changes.find((c) => c.cap)?.cap || 1, changes };
 };

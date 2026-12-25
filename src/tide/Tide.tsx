@@ -27,7 +27,7 @@ import type { Timeline } from './sample';
 import { clock, day, daysScale, quietCuts, signed } from './scale';
 import type { TimeScale } from './scale';
 import { useSeats } from './seats';
-import { capChanges, courseAt, stateAt, totalOf, typeName } from './series';
+import { capChanges, closedWith, courseAt, fillWith, freeAt, stateAt, totalOf, typeName } from './series';
 import type { CourseSeries, SectionSeries } from './series';
 import { lastView, motionOK, rememberView, useTideSettings } from './settings';
 import type { SheetView } from './settings';
@@ -51,6 +51,10 @@ interface Row {
     fill: number;
     capRatio: number;
     removed: number;
+    /** Sections the registrar closed (capacity set to 0). */
+    closed: number;
+    /** No seats left in the course because of that. */
+    allClosed: boolean;
     added: number;
     /** A free seat somewhere in the course now. */
     open: boolean;
@@ -87,16 +91,18 @@ const rowOf = (src: Source, c: Course): Row => {
     const s = src.get(c);
     const at = Math.min(src.now, src.tl.end);
     const end = courseAt(s, at);
-    let free = 0;
+    let free = 0, closed = 0;
     const typeFree = new Map<string, boolean>();
     for (const x of s.sections) {
         const v = stateAt(x, at);
         if (!v) continue;
+        if (closedWith(x, v)) closed++;
         free += Math.max(0, v.cap - v.enr);
         typeFree.set(x.type, (typeFree.get(x.type) ?? false) || v.cap > v.enr);
     }
+    const allClosed = end.cap === 0 && closed > 0;
     return {
-        c, s, load: end.load, fill: end.cap ? end.enr / end.cap : 0, capRatio: end.capRatio,
+        c, s, closed, allClosed, load: end.load, fill: end.cap ? end.enr / end.cap : allClosed ? 1 : 0, capRatio: end.capRatio,
         removed: s.sections.filter((x) => x.removedAt).length,
         added: s.sections.filter((x) => x.addedAt).length,
         open: free > 0,
@@ -168,8 +174,9 @@ const Card: React.FC<CardProps> = React.memo(({ r, i, now, line, metric, anchors
             <Spark course={r.s} scale={r.scale} now={now} line={line} metric={metric} anchors={anchors} />
             <div className="card-foot">
                 <span>{r.s.sections.length} section{r.s.sections.length === 1 ? '' : 's'}</span>
-                {r.fill >= 1 && <span className="tag">Full</span>}
-                {r.capRatio > 1.005 && <span className="tag">Seats {signed((r.capRatio - 1) * 100)}%</span>}
+                {r.fill >= 1 && <span className="tag">{r.allClosed ? 'Closed' : 'Full'}</span>}
+                {!r.allClosed && Math.abs(r.capRatio - 1) > .005 && <span className="tag">Seats {signed((r.capRatio - 1) * 100)}%</span>}
+                {!r.allClosed && r.closed > 0 && <span className="tag">{r.closed} closed</span>}
                 {r.added > 0 && <span className="tag">{r.added} new</span>}
                 {r.removed > 0 && <span className="tag">{r.removed} removed</span>}
             </div>
@@ -225,7 +232,7 @@ const useFlip = (box: React.RefObject<HTMLElement | null>, termId: string, src: 
 const firstCourses = (term: Term, mine: boolean) => {
     const plan = new Set(mine ? readPlan(term.id) : []);
     return term.courses
-        .filter((c) => c.sections.some((x) => x.cap > 0) && (!mine || plan.has(c.abbr)))
+        .filter((c) => c.sections.some((x) => x.cap > 0 || x.enr > 0) && (!mine || plan.has(c.abbr)))
         .map((c) => c.abbr)
         .sort((a, b) => a.localeCompare(b))
         .slice(0, PAGE);
@@ -516,13 +523,14 @@ const CourseSheet: React.FC<SheetProps> = ({ row, course, reqs, tl, now, anchors
                     const now = stateAt(sec, tl.end);
                     const cc = capChanges(sec);
                     return (
-                        <button key={sec.key} type="button" className={`legend-item ${sec === total ? 'is-total' : ''} ${now ? `fill-${fullness(now.cap ? now.enr / now.cap : 0)}` : ''} ${focus === sec.key ? 'is-on' : ''}`} aria-pressed={focus === sec.key}
+                        <button key={sec.key} type="button" className={`legend-item ${sec === total ? 'is-total' : ''} ${now ? `fill-${fullness(fillWith(sec, now))}` : ''} ${focus === sec.key ? 'is-on' : ''}`} aria-pressed={focus === sec.key}
                             onClick={() => setFocus((f) => (f === sec.key ? null : sec.key))}
                             onPointerEnter={(e) => { if (e.pointerType === 'mouse') setHoverKey(sec.key); }} onPointerLeave={() => setHoverKey(null)}>
                             <Swatch style={style} />
                             <b>{sec.st}</b>
                             {now ? <span className="muted">{now.enr}/{now.cap}</span> : <span className="muted">removed</span>}
                             {cc.length > 0 && <span className="tag">{cc[0].from}→{cc[cc.length - 1].to}</span>}
+                            {now && closedWith(sec, now) && <span className="tag">closed</span>}
                             {sec.addedAt && <span className="tag">new</span>}
                         </button>
                     );
@@ -601,15 +609,15 @@ const NowTable: React.FC<{ rows: SectionSeries[], total: SectionSeries | null, t
                         <td className="col-wide col-text">{info && <Roll text={whoOf(info)} />}</td>
                     </>);
                     if (!v) return <tr key={sec.key} className="is-removed"><th>{sec.st}</th>{wide}<td colSpan={4}>removed</td></tr>;
-                    const fill = v.cap ? v.enr / v.cap : 0;
+                    const fill = fillWith(sec, v);
                     return (
                         <tr key={sec.key} className={`fill-${fullness(fill)} ${sec === total ? 'is-total' : ''}`}>
                             <th>{sec.st}{sec.addedAt && <span className="tag">new</span>}</th>
                             {wide}
                             <td>{v.enr}</td>
                             <td>{v.cap}{v.cap !== sec.cap0 && <span className="muted"> (was {sec.cap0})</span>}</td>
-                            <td>{Math.max(0, v.cap - v.enr)}</td>
-                            <td><span className="meter"><span className="meter-bar" style={{ width: `${Math.min(100, fill * 100)}%` }} /></span><span className="meter-pct">{pct(fill)}</span></td>
+                            <td>{freeAt(sec === total ? rows.filter((x) => x !== total) : [sec], tl.end)}</td>
+                            <td><span className="meter"><span className="meter-bar" style={{ width: `${Math.min(100, fill * 100)}%` }} /></span><span className="meter-pct">{closedWith(sec, v) ? 'closed' : pct(fill)}</span></td>
                         </tr>
                     );
                 })}

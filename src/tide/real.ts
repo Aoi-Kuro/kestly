@@ -11,6 +11,7 @@ import { placesTime, seatHistory } from '../lib/seatHistory';
 import type { PlacesNow, Row } from '../lib/seatHistory';
 import { timelineOf } from './sample';
 import type { Timeline } from './sample';
+import { firstSeats, hadSeats } from './series';
 import type { Change, CourseSeries, SectionSeries } from './series';
 
 const getJson = async <T,>(url: string, signal?: AbortSignal): Promise<T> => {
@@ -76,32 +77,33 @@ export const realHistory = (term: LoadedTerm, signal?: AbortSignal) => {
             const rows = bySection.get(key) ?? [];
             const changes = changesOf(before && { t: Math.min(baseAt, tl.start), enr: before[0], cap: before[1] }, rows);
             if (!changes.length) return null;
-            const first = changes.find((x) => x.cap !== null);
+            const first = changes.find((x) => !!x.cap);
             const atStart = changes.filter((x) => x.t <= tl.start).at(-1);
             const end = changes[changes.length - 1];
             return {
                 key, st, type,
-                cap0: (atStart?.cap ?? first?.cap) || 1,
+                cap0: atStart?.cap || first?.cap || 1,
                 changes,
                 addedAt: before ? undefined : changes[0].t,
                 removedAt: end.enr === null ? end.t : undefined,
             };
         };
+        const get = (c: Course) => {
+            let s = memo.get(c.abbr);
+            if (!s) {
+                // Sections in the schedule now, plus ones that left it.
+                const sts = new Map(c.sections.map((x) => [x.st, x.type]));
+                for (const st of ofCourse.get(c.abbr) ?? []) if (!sts.has(st)) sts.set(st, st.replace(/^\d+/, ''));
+                const sections = [...sts].map(([st, type]) => series(c, st, type)).filter((x): x is SectionSeries => !!x);
+                s = { abbr: c.abbr, title: c.title, sections, cap0: firstSeats(sections) };
+                memo.set(c.abbr, s);
+            }
+            return s;
+        };
         return {
-            tl, now, part: !!only, snaps: [...seats.snaps()],
-            courses: term.courses.filter((c) => c.sections.some((s) => s.cap > 0) && (!only || only.has(c.abbr))),
-            get: (c: Course) => {
-                let s = memo.get(c.abbr);
-                if (!s) {
-                    // Sections in the schedule now, plus ones that left it.
-                    const sts = new Map(c.sections.map((x) => [x.st, x.type]));
-                    for (const st of ofCourse.get(c.abbr) ?? []) if (!sts.has(st)) sts.set(st, st.replace(/^\d+/, ''));
-                    const sections = [...sts].map(([st, type]) => series(c, st, type)).filter((x): x is SectionSeries => !!x);
-                    s = { abbr: c.abbr, title: c.title, sections, cap0: sections.filter((x) => !x.addedAt).reduce((n, x) => n + x.cap0, 0) };
-                    memo.set(c.abbr, s);
-                }
-                return s;
-            },
+            tl, now, part: !!only, snaps: [...seats.snaps()], get,
+            // Courses with seats, now or before: one the registrar closed keeps its card.
+            courses: term.courses.filter((c) => (!only || only.has(c.abbr)) && (c.sections.some((s) => s.cap > 0) || get(c).sections.some(hadSeats))),
         };
     };
 
